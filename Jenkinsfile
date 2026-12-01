@@ -85,7 +85,7 @@ pipeline {
                                 sh '''
                                     set -eu
                                     tag="${IMAGE##*:}"
-                                    file="helm/server-user/values-dev.yaml"
+                                    file="helm/server-item/values-dev.yaml"
                                     git ls-files --error-unmatch "$file" > /dev/null
                                     printf 'image:\\n  tag: "%s"\\n' "$tag" > "$file"
                                     git add "$file"
@@ -105,6 +105,7 @@ pipeline {
                                 }
                             }
                         }
+                    }
                     }
     }
 }
