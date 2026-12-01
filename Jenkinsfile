@@ -93,7 +93,7 @@ pipeline {
 
                                     git config --local user.name "Jenkins"
                                     git config --local user.email "jenkins@users.noreply.github.com"
-                                    git commit -m "chore: User 개발 이미지 태그를 $tag 로 갱신"
+                                    git commit -m "chore: Item 개발 이미지 태그를 $tag 로 갱신"
                                 '''
 
                                 retry(3) {
@@ -106,6 +106,6 @@ pipeline {
                             }
                         }
                     }
-                    }
+                }
     }
 }
