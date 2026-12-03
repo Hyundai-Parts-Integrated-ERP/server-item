@@ -1,4 +1,4 @@
-package org.allright.serveritem.global.exceptiom;
+package org.allright.serveritem.global.exception;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
 
