@@ -1,4 +1,4 @@
-package org.allright.serveritem.global.exceptiom;
+package org.allright.serveritem.global.exception;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
