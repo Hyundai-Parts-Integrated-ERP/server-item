@@ -3,7 +3,6 @@ package org.allright.serveritem.item.seed;
 import com.opencsv.CSVReader;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.springframework.boot.CommandLineRunner;
@@ -14,10 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
@@ -33,6 +30,8 @@ public class ItemSeedRunner implements CommandLineRunner {
     @Transactional
     public void run(String... args) throws Exception {
         if (itemRepository.count() > 0) return;
+
+        List<Item> items = new ArrayList<>();
 
         Resource csv = resourceLoader.getResource("classpath:seed/master/items.csv");
         try (Reader reader = new InputStreamReader(csv.getInputStream(), UTF_8);
@@ -50,7 +49,7 @@ public class ItemSeedRunner implements CommandLineRunner {
                 int unitPrice = Integer.parseInt(row[5]);
                 boolean active = Boolean.parseBoolean(row[6]);
 
-                itemRepository.save(Item.builder()
+                items.add(Item.builder()
                         .sku(sku)
                         .name(name)
                         .category(category)
@@ -60,9 +59,10 @@ public class ItemSeedRunner implements CommandLineRunner {
                         .active(active)
                         .build()
                 );
-
-                log.info("마스터 사용자 시드 등록 sku={} name={}", sku, name);
             }
         }
+
+        itemRepository.saveAll(items);
+        log.info("마스터 부품 시드 등록 완료: {}건", items.size());
     }
 }
