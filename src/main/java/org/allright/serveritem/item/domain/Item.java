@@ -2,6 +2,7 @@ package org.allright.serveritem.item.domain;
 
 import jakarta.persistence.*;
 import lombok.AccessLevel;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.springframework.data.annotation.CreatedDate;
@@ -60,5 +61,19 @@ public class Item {
     @PreUpdate
     void update() {
         updatedAt = LocalDateTime.now();
+    }
+
+    @Builder
+    private Item(
+            String sku, String name, String category, String unit, int unitPrice,
+            int safeStock, boolean active
+    ) {
+        this.sku = sku;
+        this.name = name;
+        this.category = category;
+        this.unit = unit;
+        this.unitPrice = unitPrice;
+        this.safeStock = safeStock;
+        this.active = active;
     }
 }
