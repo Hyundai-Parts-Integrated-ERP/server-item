@@ -35,7 +35,6 @@ dependencies {
 
     // CSV
     implementation 'com.opencsv:opencsv:5.9'
-    implementation 'org.springframework.security:spring-security-crypto'
 }
 
 tasks.named('test') {
