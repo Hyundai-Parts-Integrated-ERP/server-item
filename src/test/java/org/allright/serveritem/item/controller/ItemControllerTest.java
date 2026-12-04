@@ -1,0 +1,118 @@
+package org.allright.serveritem.item.controller;
+
+import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.service.ItemService;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
+import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.web.servlet.MockMvc;
+
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.Mockito.verify;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(ItemController.class)
+class ItemControllerTest {
+
+    private static final String ITEMS_URL = "/api/v1/item/items";
+    private static final OffsetDateTime CREATED_AT =
+            OffsetDateTime.of(2026, 11, 1, 10, 0, 0, 0, ZoneOffset.ofHours(9));
+
+    @Autowired
+    private MockMvc mockMvc;
+
+    @MockitoBean
+    private ItemService itemService;
+
+    private final ArgumentCaptor<Pageable> pageableCaptor = ArgumentCaptor.forClass(Pageable.class);
+
+    private PageResponse<ItemResponse> emptyResponse() {
+        return new PageResponse<>(List.of(), 0, 20, 0, 0);
+    }
+
+    @Nested
+    @DisplayName("GET /items")
+    class GetItems {
+
+        @Test
+        @DisplayName("성공: 파라미터가 없으면 page=0, size=20, sku 오름차순이 적용된다")
+        void 기본_페이지어블() throws Exception {
+            given(itemService.getItems(any())).willReturn(emptyResponse());
+
+            mockMvc.perform(get(ITEMS_URL))
+                    .andExpect(status().isOk());
+
+            verify(itemService).getItems(pageableCaptor.capture());
+            Pageable pageable = pageableCaptor.getValue();
+            assertThat(pageable.getPageNumber()).isZero();
+            assertThat(pageable.getPageSize()).isEqualTo(20);
+            assertThat(pageable.getSort().getOrderFor("sku").getDirection()).isEqualTo(Sort.Direction.ASC);
+        }
+
+        @Test
+        @DisplayName("성공: page, size, sort 파라미터가 Pageable로 바인딩된다")
+        void 커스텀_페이저블() throws Exception {
+            given(itemService.getItems(any())).willReturn(emptyResponse());
+
+            mockMvc.perform(get(ITEMS_URL)
+                            .param("page", "2")
+                            .param("size", "10")
+                            .param("sort", "unitPrice,desc"))
+                    .andExpect(status().isOk());
+
+            verify(itemService).getItems(pageableCaptor.capture());
+            Pageable pageable = pageableCaptor.getValue();
+            assertThat(pageable.getPageNumber()).isEqualTo(2);
+            assertThat(pageable.getPageSize()).isEqualTo(10);
+            assertThat(pageable.getSort().getOrderFor("unitPrice").getDirection()).isEqualTo(Sort.Direction.DESC);
+        }
+
+        @Test
+        @DisplayName("성공: size가 최대값을 넘으면 최대값으로 제한된다")
+        void pageSize_최대값_제한() throws Exception {
+            given(itemService.getItems(any())).willReturn(emptyResponse());
+
+            mockMvc.perform(get(ITEMS_URL).param("size", "10000"))
+                    .andExpect(status().isOk());
+
+            verify(itemService).getItems(pageableCaptor.capture());
+            assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
+        }
+
+        @Test
+        @DisplayName("성공: 응답 JSON이 content, page, size, totalElements, totalPages 구조다")
+        void 반환_형태() throws Exception {
+            ItemResponse item = new ItemResponse(
+                    "ENG-OIL-5W30-1L", "엔진오일 5W-30 1L", "엔진/오일", "EA", 8500,
+                    50, null, "8801234567890", true,
+                    CREATED_AT, CREATED_AT, 0L);
+            given(itemService.getItems(any()))
+                    .willReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
+
+            mockMvc.perform(get(ITEMS_URL))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.content[0].sku").value("ENG-OIL-5W30-1L"))
+                    .andExpect(jsonPath("$.content[0].createdAt").value("2026-11-01T10:00:00+09:00"))
+                    .andExpect(jsonPath("$.page").value(0))
+                    .andExpect(jsonPath("$.size").value(20))
+                    .andExpect(jsonPath("$.totalElements").value(1))
+                    .andExpect(jsonPath("$.totalPages").value(1));
+        }
+    }
+
+}
