@@ -8,6 +8,7 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -62,4 +63,34 @@ public interface ItemControllerDocs {
                                     """)))
     })
     PageResponse<ItemResponse> getItems(@ParameterObject Pageable pageable);
+
+    @Operation(summary = "부품 상세 조회",
+            description = """
+                SKU로 부품 하나를 조회함
+                - 비활성(`active=false`) 부품도 조회됨
+                - 액세스 토큰 검증은 Gateway에서 처리함
+                """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "조회 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class))),
+
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "- `ITEM_NOT_FOUND`: 해당 SKU의 부품이 없는 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "ITEM_NOT_FOUND", value = """
+                                {
+                                    "code": "ITEM_NOT_FOUND",
+                                    "message": "부품을 찾을 수 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """)))
+    })
+    ItemResponse getItem(String sku);
 }
