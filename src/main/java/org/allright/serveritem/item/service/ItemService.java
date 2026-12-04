@@ -2,7 +2,10 @@ package org.allright.serveritem.item.service;
 
 import lombok.RequiredArgsConstructor;
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.BusinessException;
+import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -27,5 +30,13 @@ public class ItemService {
                 .map(ItemResponse::from);
 
         return PageResponse.from(page);
+    }
+
+    @Transactional(readOnly = true)
+    public ItemResponse getItem(String sku) {
+        Item item = itemRepository.findBySku(sku)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+        return ItemResponse.from(item);
     }
 }
