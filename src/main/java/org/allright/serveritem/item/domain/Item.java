@@ -5,10 +5,8 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
-import org.springframework.data.annotation.LastModifiedBy;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
 
 @Entity
 @Table(name = "items", indexes = {
@@ -39,41 +37,41 @@ public class Item {
     private int unitPrice;
 
     @Column(nullable = false)
-    private int safeStock;
+    private int safetyStock;
 
     @Column(nullable = false)
     private boolean active = true;
 
     private String description;
 
+    @Column(unique = true, length = 50)
+    private String barcode;
+
+    @Version
+    private long version;
+
     @Column(nullable = false, updatable = false)
-    private LocalDateTime createdAt;
+    private OffsetDateTime createdAt;
 
     @Column(nullable = false)
-    private LocalDateTime updatedAt;
-
-    @PrePersist
-    void create() {
-        if (createdAt == null) createdAt = LocalDateTime.now();
-        updatedAt = LocalDateTime.now();
-    }
-
-    @PreUpdate
-    void update() {
-        updatedAt = LocalDateTime.now();
-    }
+    private OffsetDateTime updatedAt;
 
     @Builder
     private Item(
             String sku, String name, String category, String unit, int unitPrice,
-            int safeStock, boolean active
+            int safetyStock, boolean active, String description, String barcode,
+            OffsetDateTime at
     ) {
         this.sku = sku;
         this.name = name;
         this.category = category;
         this.unit = unit;
         this.unitPrice = unitPrice;
-        this.safeStock = safeStock;
+        this.safetyStock = safetyStock;
         this.active = active;
+        this.description = description;
+        this.barcode = barcode;
+        this.createdAt = at;
+        this.updatedAt = at;
     }
 }

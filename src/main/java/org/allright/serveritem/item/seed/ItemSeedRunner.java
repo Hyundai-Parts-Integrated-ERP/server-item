@@ -13,6 +13,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.io.InputStreamReader;
 import java.io.Reader;
+import java.time.Clock;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -25,11 +27,14 @@ public class ItemSeedRunner implements CommandLineRunner {
 
     private final ItemRepository itemRepository;
     private final ResourceLoader resourceLoader;
+    private final Clock clock;
 
     @Override
     @Transactional
     public void run(String... args) throws Exception {
         if (itemRepository.count() > 0) return;
+
+        OffsetDateTime now = OffsetDateTime.now(clock);
 
         List<Item> items = new ArrayList<>();
 
@@ -45,7 +50,7 @@ public class ItemSeedRunner implements CommandLineRunner {
                 String name = row[1];
                 String category = row[2];
                 String unit = row[3];
-                int safeStock = Integer.parseInt(row[4]);
+                int safetyStock = Integer.parseInt(row[4]);
                 int unitPrice = Integer.parseInt(row[5]);
                 boolean active = Boolean.parseBoolean(row[6]);
 
@@ -55,8 +60,9 @@ public class ItemSeedRunner implements CommandLineRunner {
                         .category(category)
                         .unit(unit)
                         .unitPrice(unitPrice)
-                        .safeStock(safeStock)
+                        .safetyStock(safetyStock)
                         .active(active)
+                        .at(now)
                         .build()
                 );
             }
