@@ -1,8 +1,6 @@
 package org.allright.serveritem.global.exception;
 
 import lombok.Getter;
-import org.allright.serveritem.global.exception.ErrorCode;
-import org.allright.serveritem.global.exception.ErrorResponse;
 
 import java.util.List;
 
