@@ -33,9 +33,9 @@ public interface ItemControllerDocs {
             @ApiResponse(
                     responseCode = "200",
                     description = "조회 성공",
+                    useReturnTypeSchema = true,
                     content = @Content(
                             mediaType = JSON,
-                            schema = @Schema(implementation = PageResponse.class),
                             examples = @ExampleObject(name = "부품 목록", value = """
                                     {
                                         "content": [
