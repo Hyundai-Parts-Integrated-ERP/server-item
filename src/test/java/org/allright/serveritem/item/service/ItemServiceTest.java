@@ -1,8 +1,10 @@
 package org.allright.serveritem.item.service;
 
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -16,8 +18,10 @@ import org.springframework.data.domain.*;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.BDDMockito.given;
 
 @ExtendWith(MockitoExtension.class)
@@ -83,6 +87,40 @@ class ItemServiceTest {
 
             assertThat(result.content()).isEmpty();
             assertThat(result.totalElements()).isZero();
+        }
+    }
+
+    @Nested
+    @DisplayName("getItem")
+
+    class GetItem {
+
+        @Test
+        @DisplayName("성공: SKU 상세 정보를 반환한다.")
+        void sku_detail_반환() {
+            String sku = "ENG-OIL-5W30-1L";
+            given(itemRepository.findBySku(sku)).willReturn(Optional.of(createItem(sku)));
+
+            ItemResponse result  = itemService.getItem(sku);
+
+            assertThat(result.sku()).isEqualTo(sku);
+            assertThat(result.name()).isEqualTo("엔진오일 5W-30 1L");
+            assertThat(result.safetyStock()).isEqualTo(50);
+            assertThat(result.barcode()).isEqualTo("8801234567890");
+            assertThat(result.description()).isNull();
+            assertThat(result.createdAt()).isEqualTo(CREATED_AT);
+        }
+
+        @Test
+        @DisplayName("실패: 존재하지 않는 SKU - ITEM_NOT_FOUND")
+        void 존재하지_않는_sku() {
+            String sku = "UNKNOWN-SKU";
+            given(itemRepository.findBySku(sku)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> itemService.getItem(sku))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.ITEM_NOT_FOUND);
         }
     }
 }

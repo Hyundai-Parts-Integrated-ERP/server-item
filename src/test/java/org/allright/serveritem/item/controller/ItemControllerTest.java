@@ -1,7 +1,9 @@
 package org.allright.serveritem.item.controller;
 
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.service.ItemService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -43,6 +45,13 @@ class ItemControllerTest {
 
     private PageResponse<ItemResponse> emptyResponse() {
         return new PageResponse<>(List.of(), 0, 20, 0, 0);
+    }
+
+    private ItemResponse createItemResponse() {
+        return new ItemResponse(
+                "ENG-OIL-5W30-1L", "엔진오일 5W-30 1L", "엔진/오일", "EA",
+                8500, 50 ,null, "8801234567890", true,
+                CREATED_AT, CREATED_AT, 0L);
     }
 
     @Nested
@@ -112,6 +121,44 @@ class ItemControllerTest {
                     .andExpect(jsonPath("$.size").value(20))
                     .andExpect(jsonPath("$.totalElements").value(1))
                     .andExpect(jsonPath("$.totalPages").value(1));
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /items/{sku}")
+    class GetItem {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+
+        @Test
+        @DisplayName("성공: 성공적으로 SKU 상세 정보를 응답한다. - 200")
+        void SKU_응답() throws Exception {
+            given(itemService.getItem(SKU)).willReturn(createItemResponse());
+
+            mockMvc.perform(get(ITEMS_URL + "/{sku}", SKU))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sku").value(SKU))
+                    .andExpect(jsonPath("$.name").value("엔진오일 5W-30 1L"))
+                    .andExpect(jsonPath("$.unitPrice").value(8500))
+                    .andExpect(jsonPath("$.safetyStock").value(50))
+                    .andExpect(jsonPath("$.barcode").value("8801234567890"))
+                    .andExpect(jsonPath("$.active").value(true))
+                    .andExpect(jsonPath("$.createdAt").value("2026-11-01T10:00:00+09:00"));
+
+            verify(itemService).getItem(SKU);
+        }
+
+        @Test
+        @DisplayName("실패: 알 수 없는 SKU - 404, ITEM_NOT_FOUND")
+        void 알_수_없는_SKU() throws Exception {
+            given(itemService.getItem("UNKNOWN-SKU"))
+                    .willThrow(new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+            mockMvc.perform(get(ITEMS_URL + "/{sku}", "UNKNOWN-SKU"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"))
+                    .andExpect(jsonPath("$.message").value("부품을 찾을 수 없습니다."))
+                    .andExpect(jsonPath("$.traceId").exists());
         }
     }
 
