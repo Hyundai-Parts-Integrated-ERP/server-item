@@ -1,7 +1,10 @@
 package org.allright.serveritem.item.controller;
 
+import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
+import org.allright.serveritem.global.exception.CommonErrorCode;
+import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.service.ItemService;
@@ -13,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -22,9 +26,12 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -162,4 +169,96 @@ class ItemControllerTest {
         }
     }
 
+    @Nested
+    @DisplayName("PATCH /items/{sku}/active")
+    class ChangeItemActive {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+        private static final String EMPLOYEE_NUMBER = "HQ001";
+
+        private String body(Boolean active, Long version) {
+            return """
+                {"active": %s, "version": %s}
+                """.formatted(active, version);
+        }
+
+        @Test
+        @DisplayName("성공: HQ_STAFF가 활성 상태를 변경한다. - 200")
+        void 활성_상태_변경() throws Exception {
+            given(itemService.changeItemActive(eq(EMPLOYEE_NUMBER), eq(SKU), any()))
+                    .willReturn(createItemResponse());
+
+            mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
+                            .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                            .header(AuthHeaders.ROLE, "HQ_STAFF")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(false, 3L)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sku").value(SKU));
+
+            ArgumentCaptor<ItemActiveChangeRequest> captor = ArgumentCaptor.forClass(ItemActiveChangeRequest.class);
+            verify(itemService).changeItemActive(eq(EMPLOYEE_NUMBER), eq(SKU), captor.capture());
+            assertThat(captor.getValue().active()).isFalse();
+            assertThat(captor.getValue().version()).isEqualTo(3L);
+        }
+
+        @Test
+        @DisplayName("실패: 지점 사용자 - 403, FORBIDDEN")
+        void 지점_사용자() throws Exception {
+            mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
+                            .header(AuthHeaders.EMPLOYEE_NUMBER, "BR001")
+                            .header(AuthHeaders.ROLE, "BRANCH_STAFF")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(false, 3L)))
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: active 누락 - 400, VALIDATION_ERROR")
+        void active_누락() throws Exception {
+            mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
+                            .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                            .header(AuthHeaders.ROLE, "HQ_STAFF")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(null, 3L)))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("active"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 알 수 없는 SKU - 404, ITEM_NOT_FOUND")
+        void 알_수_없는_SKU() throws Exception {
+            given(itemService.changeItemActive(any(), any(), any()))
+                    .willThrow(new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+            mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", "UNKNOWN-SKU")
+                            .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                            .header(AuthHeaders.ROLE, "HQ_MANAGER")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(false, 3L)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+        }
+
+        @Test
+        @DisplayName("실패: 버전 충돌 - 409, CONCURRENT_MODIFICATION")
+        void 버전_충돌() throws Exception {
+            given(itemService.changeItemActive(any(), any(), any()))
+                    .willThrow(new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION));
+
+            mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
+                            .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                            .header(AuthHeaders.ROLE, "HQ_STAFF")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body(false, 3L)))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        }
+    }
 }

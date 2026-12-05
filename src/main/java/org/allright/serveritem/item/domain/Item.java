@@ -74,4 +74,9 @@ public class Item {
         this.createdAt = at;
         this.updatedAt = at;
     }
+
+    public void changeActive(boolean active, OffsetDateTime at) {
+        this.active = active;
+        this.updatedAt = at;
+    }
 }
