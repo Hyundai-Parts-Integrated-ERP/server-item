@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.Objects;
 
 @Slf4j
 @Service
@@ -53,16 +54,17 @@ public class ItemService {
         Item item = itemRepository.findBySku(sku)
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
 
-        if (item.getVersion() != req.version()) {
-            log.info("부품 활성 상태 변경 버전 충돌 sku={} requestVersion={} currentVersion={}",
-                    sku, req.version(), item.getVersion());
-            throw new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION);
-        }
-
         // 이미 있는 상태면 변경하지 않음 (version 증가 없음)
         if (item.isActive() == req.active()) {
             log.debug("부품 활성 상태 변경 생략 (이미 동일) sku={} active={}", sku, req.active());
             return ItemResponse.from(item);
+        }
+
+        // 버전 충돌 확인 (Long 이므로 Object 비교 사용)
+        if (!Objects.equals(item.getVersion(), req.version())) {
+            log.info("부품 활성 상태 변경 버전 충돌 sku={} requestVersion={} currentVersion={}",
+                    sku, req.version(), item.getVersion());
+            throw new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION);
         }
 
         item.changeActive(req.active(), OffsetDateTime.now(clock));
