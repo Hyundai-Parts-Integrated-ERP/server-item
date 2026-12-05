@@ -1,31 +1,58 @@
 package org.allright.serveritem.item.controller;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
+import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.BusinessException;
+import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.controller.docs.ItemControllerDocs;
+import org.allright.serveritem.item.domain.Role;
+import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.allright.serveritem.item.service.ItemService;
-import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/api/v1/item")
+@RequestMapping("/api/v1/item/items")
 public class ItemController implements ItemControllerDocs {
 
     private final ItemService itemService;
 
     // PageDefault(): 클라이언트가 파라미터를 빼먹었을 때 사용할 기본값이다. (page=0&size=20&sort=sku,asc)
     @Override
-    @GetMapping("/items")
+    @GetMapping
     public PageResponse<ItemResponse> getItems(
             @PageableDefault(size = 20, sort = "sku") Pageable pageable
     ) {
         return itemService.getItems(pageable);
+    }
+
+    @Override
+    @GetMapping("/{sku}")
+    public ItemResponse getItem(@PathVariable String sku) {
+        return itemService.getItem(sku);
+    }
+
+    @Override
+    @PatchMapping("/{sku}/active")
+    public ItemResponse changeItemActive(
+            @RequestHeader(AuthHeaders.EMPLOYEE_NUMBER) String employeeNumber,
+            @RequestHeader(AuthHeaders.ROLE) String role,
+            @PathVariable String sku,
+            @Valid @RequestBody ItemActiveChangeRequest req
+    ) {
+        requireHqRole(role);
+        return itemService.changeItemActive(employeeNumber, sku, req);
+    }
+
+    private void requireHqRole(String role) {
+        if (!Role.HQ_MANAGER.name().equals(role) && !Role.HQ_STAFF.name().equals(role)) {
+            throw new BusinessException(CommonErrorCode.FORBIDDEN);
+        }
     }
 }

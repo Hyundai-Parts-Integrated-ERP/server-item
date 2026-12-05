@@ -1,6 +1,8 @@
 package org.allright.serveritem.item.controller.docs;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -8,6 +10,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.allright.serveritem.global.dto.PageResponse;
+import org.allright.serveritem.global.exception.ErrorResponse;
+import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -62,4 +66,120 @@ public interface ItemControllerDocs {
                                     """)))
     })
     PageResponse<ItemResponse> getItems(@ParameterObject Pageable pageable);
+
+    @Operation(summary = "부품 상세 조회",
+            description = """
+                SKU로 부품 하나를 조회함
+                - 비활성(`active=false`) 부품도 조회됨
+                - 액세스 토큰 검증은 Gateway에서 처리함
+                """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "조회 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class))),
+
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "- `ITEM_NOT_FOUND`: 해당 SKU의 부품이 없는 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "ITEM_NOT_FOUND", value = """
+                                {
+                                    "code": "ITEM_NOT_FOUND",
+                                    "message": "부품을 찾을 수 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """)))
+    })
+    ItemResponse getItem(String sku);
+
+    @Operation(summary = "부품 활성 상태 변경",
+            description = """
+                부품의 활성 여부를 변경함 (본사 직원 전용)
+                - `HQ_MANAGER`, `HQ_STAFF`만 호출할 수 있음
+                - 요청의 `active` 값으로 상태를 지정하며, 이미 같은 상태면 변경 없이 현재 정보를 반환함 (version 증가 없음)
+                - `version`은 조회 시 받은 값을 그대로 보내야 하며, 그 사이 다른 사용자가 수정했다면 409를 반환함
+                - 변경 성공 시 응답의 `version`은 1 증가한 값이므로, 다음 수정 요청에는 응답의 `version`을 사용해야 함
+                - 비활성 부품은 신규 발주·출고 대상에서 제외됨
+                - 액세스 토큰 검증은 Gateway에서 처리하며, 사번·역할은 Gateway가 헤더로 전달함
+                """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "변경 성공 (또는 이미 요청한 상태)",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "- `VALIDATION_ERROR`: `active` 또는 `version`이 없거나, JSON 형식이 잘못된 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                                {
+                                    "code": "VALIDATION_ERROR",
+                                    "message": "입력값을 확인해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                    "errors": [
+                                        { "field": "active", "reason": "널이어서는 안됩니다" }
+                                    ]
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "- `FORBIDDEN`: 본사 직원(`HQ_MANAGER`, `HQ_STAFF`)이 아닌 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "FORBIDDEN", value = """
+                                {
+                                    "code": "FORBIDDEN",
+                                    "message": "접근 권한이 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "- `ITEM_NOT_FOUND`: 해당 SKU의 부품이 없는 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "ITEM_NOT_FOUND", value = """
+                                {
+                                    "code": "ITEM_NOT_FOUND",
+                                    "message": "부품을 찾을 수 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "409",
+                    description = "- `CONCURRENT_MODIFICATION`: 요청한 `version`이 현재 버전과 다른 경우 (다른 사용자가 먼저 수정함)",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "CONCURRENT_MODIFICATION", value = """
+                                {
+                                    "code": "CONCURRENT_MODIFICATION",
+                                    "message": "다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """)))
+    })
+    ItemResponse changeItemActive(
+            @Parameter(in = ParameterIn.HEADER, description = "사번. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ001")
+            String employeeNumber,
+            @Parameter(in = ParameterIn.HEADER, description = "역할. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ_STAFF")
+            String role,
+            @Parameter(in = ParameterIn.PATH, description = "부품 SKU", example = "ENG-OIL-5W30-1L")
+            String sku,
+            ItemActiveChangeRequest req);
 }
