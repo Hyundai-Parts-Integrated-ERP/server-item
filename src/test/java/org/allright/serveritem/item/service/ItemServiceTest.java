@@ -33,8 +33,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.*;
 
 @ExtendWith(MockitoExtension.class)
 class ItemServiceTest {
@@ -328,10 +327,10 @@ class ItemServiceTest {
         @Test
         @DisplayName("실패: 동시 등록으로 SKU unique 제약에 걸리면 DUPLICATE_SKU 예외로 변환한다")
         void 동시_등록_SKU_제약_위반() {
-            // 1번째 호출(저장 전 검사): false, 2번째 호출(catch 안 재조회): true
-            given(itemRepository.existsBySku(SKU)).willReturn(false, true);
-            given(itemRepository.saveAndFlush(any(Item.class)))
-                    .willThrow(new DataIntegrityViolationException("unique violation"));
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.saveAndFlush(any(Item.class))).willThrow(new DataIntegrityViolationException(
+                    "unique violation",
+                    new RuntimeException("Key (sku)=(ENG-OIL-5W30-1L) already exists.")));
 
             assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest(null)))
                     .isInstanceOf(BusinessException.class)
@@ -342,15 +341,19 @@ class ItemServiceTest {
         @Test
         @DisplayName("실패: 동시 등록으로 바코드 unique 제약에 걸리면 DUPLICATE_BARCODE 예외로 변환한다")
         void 동시_등록_바코드_제약_위반() {
-            given(itemRepository.existsBySku(SKU)).willReturn(false, false);
-            given(itemRepository.existsByBarcode("8801234567890")).willReturn(false, true);
-            given(itemRepository.saveAndFlush(any(Item.class)))
-                    .willThrow(new DataIntegrityViolationException("unique violation"));
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.existsByBarcode("8801234567890")).willReturn(false);
+            given(itemRepository.saveAndFlush(any(Item.class))).willThrow(new DataIntegrityViolationException(
+                    "unique violation",
+                    new RuntimeException("Key (barcode)=(8801234567890) already exists.")));
 
             assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890")))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
+
+            // catch 안에서 DB를 다시 조회하지 않는지 확인 (저장 전 검사 1회만)
+            verify(itemRepository, times(1)).existsByBarcode("8801234567890");
         }
     }
 

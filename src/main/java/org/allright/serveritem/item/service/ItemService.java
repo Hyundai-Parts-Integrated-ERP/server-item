@@ -120,10 +120,10 @@ public class ItemService {
             log.info("부품 등록 unique 제약 위반 employeeNumber={} sku={} barcode={}",
                     employeeNumber, req.sku(), barcode);
 
-            if (barcode != null && itemRepository.existsByBarcode(barcode)) {
+            String message = e.getMostSpecificCause().getMessage();
+            if (message != null && message.contains("(barcode)")) {
                 throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
             }
-
             throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
         }
 
