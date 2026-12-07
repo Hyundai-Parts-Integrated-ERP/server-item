@@ -101,13 +101,13 @@ public class ItemService {
 
         Item item = Item.builder()
                 .sku(req.sku())
-                .name(req.name())
-                .category(req.category())
-                .unit(req.unit())
+                .name(req.name().trim())
+                .category(req.category().trim())
+                .unit(req.unit().trim())
                 .unitPrice(req.unitPrice())
                 .safetyStock(req.safetyStock())
                 .barcode(barcode)
-                .description(req.description())
+                .description(trimToNull(req.description()))
                 .active(true)
                 .at(OffsetDateTime.now(clock))
                 .build();
@@ -167,5 +167,9 @@ public class ItemService {
 
         log.info("부품 수정 완료 employeeNumber={} sku={} version={}", employeeNumber, sku, item.getVersion());
         return ItemResponse.from(item);
+    }
+
+    private static String trimToNull(String value) {
+        return value == null || value.isBlank() ? null : value.trim();
     }
 }
