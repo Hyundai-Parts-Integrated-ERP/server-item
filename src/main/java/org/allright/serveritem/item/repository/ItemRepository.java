@@ -16,4 +16,7 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
 
     boolean existsBySku(String sku);
     boolean existsByBarcode(String barcode);
+
+    // SELECT id FROM items WHERE barcode = ? AND sku != ?
+    boolean existsByBarcodeAndSkuNot(String barcode, String sku);
 }

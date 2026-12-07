@@ -9,6 +9,7 @@ import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.dto.ItemUpdateRequest;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -126,6 +127,41 @@ public class ItemService {
         }
 
         log.info("부품 등록 성공 employeeNumber={} sku={}", employeeNumber, req.sku());
+        return ItemResponse.from(item);
+    }
+
+    @Transactional
+    public ItemResponse updateItem(String employeeNumber, String sku, ItemUpdateRequest req) {
+        Item item = itemRepository.findBySku(sku)
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+        // 버전 충돌 확인 (Long 이므로 Object 비교 사용)
+        if (!Objects.equals(item.getVersion(), req.version())) {
+            log.info("부품 수정 버전 충돌 sku={} requestVersion={} currentVersion={}",
+                    sku, req.version(), item.getVersion());
+            throw new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION);
+        }
+
+        // 요청으로 온 바코드를 다른 부품이 사용하고 있는지 확인
+        String barcode = req.barcode() == null || req.barcode().isBlank()
+                ? null
+                : req.barcode().trim();
+        if (barcode != null && itemRepository.existsByBarcodeAndSkuNot(barcode, sku)) {
+            throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
+        }
+
+        item.update(req.name(), req.category(), req.unitPrice(), req.safetyStock(),
+                req.description(), barcode, OffsetDateTime.now(clock));
+
+        try {
+            itemRepository.saveAndFlush(item);
+        } catch (DataIntegrityViolationException e) {
+            log.info("부품 수정 바코드 unique 제약 위반 employeeNumber={} sku={} barcode={} version={}",
+                    employeeNumber, sku, barcode, item.getVersion());
+            throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
+        }
+
+        log.info("부품 수정 완료 employeeNumber={} sku={} version={}", employeeNumber, sku, item.getVersion());
         return ItemResponse.from(item);
     }
 }
