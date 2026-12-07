@@ -19,3 +19,6 @@ spring:
     web:
       pageable:
         max-page-size: 100    # ?size=100000 같은 요청 방지
+
+internal:
+  token: ${INTERNAL_TOKEN}

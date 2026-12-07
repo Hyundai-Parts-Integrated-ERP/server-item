@@ -1,0 +1,27 @@
+package org.allright.serveritem.item.dto;
+
+import lombok.Builder;
+import org.allright.serveritem.item.domain.Item;
+
+@Builder
+public record ItemLookupResponse(
+        String sku,
+        String name,
+        String unit,
+        String category,
+        int unitPrice,
+        int safetyStock,
+        boolean active
+) {
+    public static ItemLookupResponse from(Item item) {
+        return ItemLookupResponse.builder()
+                .sku(item.getSku())
+                .name(item.getName())
+                .unit(item.getUnit())
+                .category(item.getCategory())
+                .unitPrice(item.getUnitPrice())
+                .safetyStock(item.getSafetyStock())
+                .active(item.isActive())
+                .build();
+    }
+}

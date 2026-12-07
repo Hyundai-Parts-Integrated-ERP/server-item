@@ -79,4 +79,15 @@ public class Item {
         this.active = active;
         this.updatedAt = at;
     }
+
+    public void update(String name, String category, int unitPrice, int safetyStock,
+                       String description, String barcode, OffsetDateTime at) {
+        this.name = name;
+        this.category = category;
+        this.unitPrice = unitPrice;
+        this.safetyStock = safetyStock;
+        this.description = description;
+        this.barcode = barcode;
+        this.updatedAt = at;
+    }
 }
