@@ -7,6 +7,7 @@ import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.dto.ItemUpdateRequest;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.service.ItemService;
 import org.junit.jupiter.api.DisplayName;
@@ -371,6 +372,127 @@ class ItemControllerTest {
             postItem("HQ_STAFF", VALID_BODY)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("DUPLICATE_SKU"));
+        }
+    }
+
+    @Nested
+    @DisplayName("PATCH /items/{sku}")
+    class UpdateItem {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+        private static final String EMPLOYEE_NUMBER = "HQ001";
+
+        private static final String VALID_BODY = """
+                {
+                    "name": "엔진오일 5W-30 1L (합성)",
+                    "category": "엔진/오일",
+                    "unitPrice": 9000,
+                    "safetyStock": 60,
+                    "description": "합성 엔진오일",
+                    "barcode": "8801234567890",
+                    "version": 3
+                }
+                """;
+
+        private ResultActions patchItem(String role, String body) throws Exception {
+            return mockMvc.perform(patch(ITEMS_URL + "/{sku}", SKU)
+                    .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                    .header(AuthHeaders.ROLE, role)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body));
+        }
+
+        @Test
+        @DisplayName("성공: 본사 직원이 수정하면 200과 수정된 부품을 반환한다")
+        void 수정_성공() throws Exception {
+            given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
+                    .willReturn(createItemResponse());
+
+            patchItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sku").value(SKU));
+
+            verify(itemService).updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class));
+        }
+
+        @Test
+        @DisplayName("실패: 지점 직원이 수정하면 403, FORBIDDEN")
+        void 지점_권한_없음() throws Exception {
+            patchItem("BRANCH_STAFF", VALID_BODY)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: version이 없으면 400, VALIDATION_ERROR")
+        void 버전_누락() throws Exception {
+            String body = VALID_BODY.replace(",\n    \"version\": 3", "");
+
+            patchItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("version"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 단가가 0이면 400, VALIDATION_ERROR")
+        void 단가_0원() throws Exception {
+            String body = VALID_BODY.replace("\"unitPrice\": 9000", "\"unitPrice\": 0");
+
+            patchItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("unitPrice"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 이름이 공백이면 400, VALIDATION_ERROR")
+        void 이름_공백() throws Exception {
+            String body = VALID_BODY.replace("\"엔진오일 5W-30 1L (합성)\"", "\"   \"");
+
+            patchItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("name"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 부품이 없으면 404, ITEM_NOT_FOUND")
+        void 부품_없음() throws Exception {
+            given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
+                    .willThrow(new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+            patchItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"));
+        }
+
+        @Test
+        @DisplayName("실패: 버전이 다르면 409, CONCURRENT_MODIFICATION")
+        void 버전_충돌() throws Exception {
+            given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
+                    .willThrow(new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION));
+
+            patchItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        }
+
+        @Test
+        @DisplayName("실패: 바코드가 중복이면 409, DUPLICATE_BARCODE")
+        void 바코드_중복() throws Exception {
+            given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
+                    .willThrow(new BusinessException(ItemErrorCode.DUPLICATE_BARCODE));
+
+            patchItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("DUPLICATE_BARCODE"));
         }
     }
 }

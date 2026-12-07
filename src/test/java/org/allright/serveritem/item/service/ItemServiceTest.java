@@ -7,6 +7,7 @@ import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.dto.ItemUpdateRequest;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -346,6 +347,141 @@ class ItemServiceTest {
                     .willThrow(new DataIntegrityViolationException("unique violation"));
 
             assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890")))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
+        }
+    }
+
+    @Nested
+    @DisplayName("updateItem")
+    class UpdateItem {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+
+        private Item createItemWithVersion(long version) {
+            Item item = createItem(SKU);
+            ReflectionTestUtils.setField(item, "version", version);
+            return item;
+        }
+
+        private ItemUpdateRequest updateRequest(String barcode, Long version) {
+            return new ItemUpdateRequest(
+                    "엔진오일 5W-30 1L (합성)", "엔진/오일 합성", 9000, 60,
+                    "합성 엔진오일", barcode, version);
+        }
+
+        @Test
+        @DisplayName("성공: 요청 값으로 부품 정보를 수정하고 SKU·단위·등록일시는 유지한다")
+        void 수정_성공() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+            given(itemRepository.existsByBarcodeAndSkuNot("8809999999999", SKU)).willReturn(false);
+
+            ItemResponse response = itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8809999999999", 3L));
+
+            assertThat(item.getName()).isEqualTo("엔진오일 5W-30 1L (합성)");
+            assertThat(item.getCategory()).isEqualTo("엔진/오일 합성");
+            assertThat(item.getUnitPrice()).isEqualTo(9000);
+            assertThat(item.getSafetyStock()).isEqualTo(60);
+            assertThat(item.getDescription()).isEqualTo("합성 엔진오일");
+            assertThat(item.getBarcode()).isEqualTo("8809999999999");
+            assertThat(item.getUpdatedAt()).isEqualTo(OffsetDateTime.now(CLOCK));
+
+            // 수정 불가 필드는 그대로
+            assertThat(item.getSku()).isEqualTo(SKU);
+            assertThat(item.getUnit()).isEqualTo("EA");
+            assertThat(item.getCreatedAt()).isEqualTo(CREATED_AT);
+            assertThat(item.isActive()).isTrue();
+
+            assertThat(response.name()).isEqualTo("엔진오일 5W-30 1L (합성)");
+            verify(itemRepository).saveAndFlush(item);
+        }
+
+        @Test
+        @DisplayName("성공: 자기 자신의 기존 바코드를 그대로 보내면 중복으로 보지 않는다")
+        void 기존_바코드_유지() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+            given(itemRepository.existsByBarcodeAndSkuNot("8801234567890", SKU)).willReturn(false);
+
+            itemService.updateItem(EMPLOYEE_NUMBER, SKU, updateRequest("8801234567890", 3L));
+
+            verify(itemRepository).existsByBarcodeAndSkuNot("8801234567890", SKU);
+            assertThat(item.getBarcode()).isEqualTo("8801234567890");
+        }
+
+        @Test
+        @DisplayName("성공: 바코드를 공백으로 보내면 바코드를 삭제하고 중복 검사를 하지 않는다")
+        void 바코드_삭제() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+
+            itemService.updateItem(EMPLOYEE_NUMBER, SKU, updateRequest("   ", 3L));
+
+            verify(itemRepository, never()).existsByBarcodeAndSkuNot(anyString(), anyString());
+            assertThat(item.getBarcode()).isNull();
+        }
+
+        @Test
+        @DisplayName("실패: 부품이 없으면 ITEM_NOT_FOUND 예외가 발생한다")
+        void 부품_없음() {
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8801234567890", 3L)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.ITEM_NOT_FOUND);
+
+            verify(itemRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("실패: 요청 version이 현재 version과 다르면 CONCURRENT_MODIFICATION 예외가 발생하고 수정하지 않는다")
+        void 버전_불일치() {
+            Item item = createItemWithVersion(4L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+
+            assertThatThrownBy(() -> itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8801234567890", 3L)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(CommonErrorCode.CONCURRENT_MODIFICATION);
+
+            assertThat(item.getName()).isEqualTo("엔진오일 5W-30 1L");
+            verify(itemRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("실패: 다른 부품이 사용 중인 바코드면 DUPLICATE_BARCODE 예외가 발생하고 수정하지 않는다")
+        void 바코드_중복() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+            given(itemRepository.existsByBarcodeAndSkuNot("8809999999999", SKU)).willReturn(true);
+
+            assertThatThrownBy(() -> itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8809999999999", 3L)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
+
+            assertThat(item.getBarcode()).isEqualTo("8801234567890");
+            verify(itemRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("실패: 동시 수정으로 저장 시 바코드 unique 제약에 걸리면 DUPLICATE_BARCODE 예외로 변환한다")
+        void 동시_수정_바코드_제약_위반() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+            given(itemRepository.existsByBarcodeAndSkuNot("8809999999999", SKU)).willReturn(false);
+            given(itemRepository.saveAndFlush(item))
+                    .willThrow(new DataIntegrityViolationException("unique violation"));
+
+            assertThatThrownBy(() -> itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8809999999999", 3L)))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
