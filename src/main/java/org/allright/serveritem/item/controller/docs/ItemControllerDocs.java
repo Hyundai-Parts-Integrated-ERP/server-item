@@ -12,6 +12,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
+import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
@@ -182,4 +183,127 @@ public interface ItemControllerDocs {
             @Parameter(in = ParameterIn.PATH, description = "부품 SKU", example = "ENG-OIL-5W30-1L")
             String sku,
             ItemActiveChangeRequest req);
+
+    @Operation(summary = "부품 등록",
+            description = """
+                새 부품을 부품 마스터에 등록함 (본사 직원 전용)
+                - `HQ_MANAGER`, `HQ_STAFF`, `ADMIN`만 호출할 수 있음
+                - SKU는 시스템 내 유일하며, 등록 후에는 변경할 수 없음 (잘못 등록한 경우 비활성화 후 재등록)
+                - SKU는 대문자·숫자·하이픈 조합만 허용 (예: `ENG-OIL-5W30-1L`)
+                - 규격이 다르면 다른 SKU로 등록해야 함 (예: 1L와 4L는 별도 SKU)
+                - 바코드는 선택이며, 입력한 경우 시스템 내 유일해야 함 (빈 문자열·공백은 미입력으로 처리)
+                - 등록된 부품은 활성(`active=true`) 상태로 생성됨
+                - 액세스 토큰 검증은 Gateway에서 처리하며, 사번·역할은 Gateway가 헤더로 전달함
+                """)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            required = true,
+            content = @Content(
+                    mediaType = JSON,
+                    schema = @Schema(implementation = ItemCreateRequest.class),
+                    examples = @ExampleObject(name = "부품 등록", value = """
+                            {
+                                "sku": "ENG-OIL-5W30-1L",
+                                "name": "엔진오일 5W-30 1L",
+                                "category": "엔진/오일",
+                                "unit": "EA",
+                                "unitPrice": 8500,
+                                "safetyStock": 50,
+                                "barcode": "8801234567890",
+                                "description": "합성 엔진오일"
+                            }
+                            """)))
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "201",
+                    description = "등록 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class),
+                            examples = @ExampleObject(name = "등록된 부품", value = """
+                                {
+                                    "sku": "ENG-OIL-5W30-1L",
+                                    "name": "엔진오일 5W-30 1L",
+                                    "category": "엔진/오일",
+                                    "unit": "EA",
+                                    "unitPrice": 8500,
+                                    "safetyStock": 50,
+                                    "description": "합성 엔진오일",
+                                    "barcode": "8801234567890",
+                                    "active": true,
+                                    "createdAt": "2026-12-07T14:00:00+09:00",
+                                    "updatedAt": "2026-12-07T14:00:00+09:00",
+                                    "version": 0
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = """
+                        - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
+                          - `sku`, `name`, `category`, `unit` 누락·공백, 길이 초과
+                          - `sku` 형식 오류 (대문자·숫자·하이픈 외 문자 포함)
+                          - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
+                          - JSON 형식 오류
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                                {
+                                    "code": "VALIDATION_ERROR",
+                                    "message": "입력값을 확인해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                    "errors": [
+                                        { "field": "sku", "reason": "SKU는 대문자·숫자·하이픈 조합이어야 합니다." }
+                                    ]
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "- `FORBIDDEN`: 본사 직원(`HQ_MANAGER`, `HQ_STAFF`) 또는 `ADMIN`이 아닌 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "FORBIDDEN", value = """
+                                {
+                                    "code": "FORBIDDEN",
+                                    "message": "접근 권한이 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "409",
+                    description = """
+                        - `DUPLICATE_SKU`: 이미 등록된 SKU인 경우 (동시 등록으로 충돌한 경우 포함)
+                        - `DUPLICATE_BARCODE`: 이미 등록된 바코드인 경우
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "DUPLICATE_SKU", value = """
+                                        {
+                                            "code": "DUPLICATE_SKU",
+                                            "message": "이미 사용중인 SKU입니다.",
+                                            "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                        }
+                                        """),
+                                    @ExampleObject(name = "DUPLICATE_BARCODE", value = """
+                                        {
+                                            "code": "DUPLICATE_BARCODE",
+                                            "message": "이미 사용중인 바코드입니다.",
+                                            "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                        }
+                                        """)
+                            }))
+    })
+    ItemResponse createItem(
+            @Parameter(in = ParameterIn.HEADER, description = "사번. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ001")
+            String employeeNumber,
+            @Parameter(in = ParameterIn.HEADER, description = "역할. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ_STAFF")
+            String role,
+            ItemCreateRequest req
+    );
 }
