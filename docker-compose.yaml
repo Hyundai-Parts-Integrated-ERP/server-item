@@ -6,6 +6,7 @@ services:
       POSTGRES_DB: ${DB_NAME}
       POSTGRES_USER: ${DB_USERNAME}
       POSTGRES_PASSWORD: ${DB_PASSWORD:-item}
+      INTERNAL_TOKEN: ${INTERNAL_TOKEN}
     ports:
       - "5433:5432"
     volumes:
