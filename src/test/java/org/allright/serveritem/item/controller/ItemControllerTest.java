@@ -5,6 +5,7 @@ import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
+import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.service.ItemService;
@@ -19,19 +20,20 @@ import org.springframework.data.domain.Sort;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
 
+import static org.allright.serveritem.global.auth.AuthHeaders.EMPLOYEE_NUMBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -259,6 +261,116 @@ class ItemControllerTest {
                             .content(body(false, 3L)))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("CONCURRENT_MODIFICATION"));
+        }
+    }
+
+    @Nested
+    @DisplayName("POST /items")
+    class CreateItem {
+
+        private static final String VALID_BODY = """
+                {
+                    "sku": "ENG-OIL-5W30-1L",
+                    "name": "엔진오일 5W-30 1L",
+                    "category": "엔진/오일",
+                    "unit": "EA",
+                    "unitPrice": 8500,
+                    "safetyStock": 50,
+                    "barcode": "8801234567890",
+                    "description": null
+                }
+                """;
+
+        private ResultActions postItem(String role, String body) throws Exception {
+            return mockMvc.perform(post(ITEMS_URL)
+                    .header(EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
+                    .header(AuthHeaders.ROLE, role)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(body));
+        }
+
+        @Test
+        @DisplayName("성공: 본사 직원이 등록하면 201과 등록된 부품을 반환한다")
+        void 등록_성공() throws Exception {
+            given(itemService.createItem(any(ItemCreateRequest.class))).willReturn(createItemResponse());
+
+            postItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.sku").value("ENG-OIL-5W30-1L"))
+                    .andExpect(jsonPath("$.active").value(true));
+
+            verify(itemService).createItem(any(ItemCreateRequest.class));
+        }
+
+        @Test
+        @DisplayName("실패: 지점 직원이 등록하면 403, FORBIDDEN")
+        void 지점_권한_없음() throws Exception {
+            postItem("BRANCH_STAFF", VALID_BODY)
+                    .andExpect(status().isForbidden())
+                    .andExpect(jsonPath("$.code").value("FORBIDDEN"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: SKU 형식이 잘못되면 400, VALIDATION_ERROR")
+        void SKU_형식_오류() throws Exception {
+            String body = VALID_BODY.replace("ENG-OIL-5W30-1L", "eng_oil 1l");
+
+            postItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("sku"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 단가가 없으면 400, VALIDATION_ERROR (0으로 등록되지 않음)")
+        void 단가_누락() throws Exception {
+            String body = VALID_BODY.replace("\"unitPrice\": 8500,", "");
+
+            postItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("unitPrice"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 단가가 0이면 400, VALIDATION_ERROR")
+        void 단가_0원() throws Exception {
+            String body = VALID_BODY.replace("\"unitPrice\": 8500", "\"unitPrice\": 0");
+
+            postItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("unitPrice"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: 이름이 공백이면 400, VALIDATION_ERROR")
+        void 이름_공백() throws Exception {
+            String body = VALID_BODY.replace("\"엔진오일 5W-30 1L\"", "\"   \"");
+
+            postItem("HQ_STAFF", body)
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors[0].field").value("name"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: SKU가 중복이면 409, DUPLICATE_SKU")
+        void SKU_중복() throws Exception {
+            given(itemService.createItem(any(ItemCreateRequest.class)))
+                    .willThrow(new BusinessException(ItemErrorCode.DUPLICATE_SKU));
+
+            postItem("HQ_STAFF", VALID_BODY)
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.code").value("DUPLICATE_SKU"));
         }
     }
 }
