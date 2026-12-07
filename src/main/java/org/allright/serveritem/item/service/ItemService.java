@@ -86,7 +86,7 @@ public class ItemService {
     // catch 안에서 existsBySku(), existsByBarcode()로 원인을 다시 조회할 수 없다. (500 발생)
     // 그러나 @Transactional이 없으면 레포지토리 메서드마다 트랜잭션이 따로 열리므로
     // 저장이 실패해도 catch 재조회는 새 트랜잭션에서 정상 실행된다.
-    // 실패한 뒤, 다시 시도하거나 다시 확인을 해야 하는 경우 일부터 트랜잭션을 나누는 건 흔한 패턴 중 하나이다. (get-or-create)
+    // 실패한 뒤, 다시 시도하거나 다시 확인을 해야 하는 경우 일부러 트랜잭션을 나누는 건 흔한 패턴 중 하나이다. (get-or-create)
     public ItemResponse createItem(String employeeNumber, ItemCreateRequest req) {
         if (itemRepository.existsBySku(req.sku())) {
             throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);

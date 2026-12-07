@@ -8,7 +8,7 @@ public record ItemUpdateRequest(
         @NotNull @Positive Integer unitPrice,
         @NotNull @PositiveOrZero Integer safetyStock,
         @Size(max = 255) String description,
-        @Size(max = 50)String barcode,
+        @Size(max = 50) String barcode,
         @NotNull Long version
 ) {
 }
