@@ -48,7 +48,7 @@ public class ItemController implements ItemControllerDocs {
             @PathVariable String sku,
             @Valid @RequestBody ItemActiveChangeRequest req
     ) {
-        requireHqRole(role);
+        requireItemManageRole(role);
         return itemService.changeItemActive(employeeNumber, sku, req);
     }
 
@@ -60,11 +60,11 @@ public class ItemController implements ItemControllerDocs {
             @RequestHeader(AuthHeaders.ROLE) String role,
             @Valid @RequestBody ItemCreateRequest req
     ) {
-        requireHqRole(role);
-        return itemService.createItem(req);
+        requireItemManageRole(role);
+        return itemService.createItem(employeeNumber, req);
     }
 
-    private void requireHqRole(String role) {
+    private void requireItemManageRole(String role) {
         if (!Role.HQ_MANAGER.name().equals(role)
                 && !Role.HQ_STAFF.name().equals(role)
                 && !Role.ADMIN.name().equals(role)
