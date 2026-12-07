@@ -8,8 +8,12 @@ import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.global.exception.ErrorResponse;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.server.RequestPath;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.ServletRequestPathUtils;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
 import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
@@ -22,10 +26,21 @@ import java.util.UUID;
 @Component
 public class InternalTokenFilter extends OncePerRequestFilter {
 
+    private static final PathPattern INTERNAL = PathPatternParser.defaultInstance.parse(
+            "/internal/**");
+
     private final byte[] expected;      // MessageDigest.isEqual()이 바이트 배열을 비교하므로 byte[]로 저장
     private final ObjectMapper objectMapper;        // 401 응답 본문을 JSON으로 쓸 때 사용
 
     public InternalTokenFilter(@Value("${internal.token}") String token, ObjectMapper objectMapper) {
+
+        // GlobalExceptionHandler는 사용하지 않는다. 이는 요청을 처리하다가 컨트롤러 쪽에서 난 예외를 잡아
+        // JSON 에러 응답으로 바꿔주는 장치인데, 응답을 돌려줄 요청이 있어야 의미가 있다.
+        // 생성자 검사는 요청도 없고 응답을 돌려줄 상대도 없으므로 여기에서는 맞지 않는다.
+        if (token == null || token.isBlank()) {
+            throw new IllegalStateException("internal.token(INTERNAL_TOKEN)이 비어 있습니다.");
+        }
+
         this.expected = token.getBytes(StandardCharsets.UTF_8);
         this.objectMapper = objectMapper;
     }
@@ -34,7 +49,16 @@ public class InternalTokenFilter extends OncePerRequestFilter {
     // 사용자 API는 게이트웨이가 JWT로 이미 검증하므로 내부 토큰을 요구하지 않는다.
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/internal/");
+
+        // 요청 주소를 Spring MVC가 컨트롤러를 찾을 때와 똑같은 방식으로 분석한다.
+        // %69 같은 인코딩(i에 해당)을 풀어서 비교하고, 앞에 붙은 컨텍스트 경로를 따로 분리해 둔다.
+        // 예를 들어, /%69nternal/items/lookup 으로 요청이 오더라도 검사가 이루어진다.
+        RequestPath path = ServletRequestPathUtils.parseAndCache(request);
+
+        // path.pathWithinApplication(): 컨텍스트 경로를 뺀 앱 안에서의 경로
+        //      예를 들어, /context/internal/items/lookup 이면 /internal/items/lookup 이 된다.
+        // INTERNAL.matches(): 그 경로가 /internal/** 패턴에 맞는지 확인한다. 내부 경로가 맞다면 검사한다.
+        return !INTERNAL.matches(path.pathWithinApplication());
     }
 
     @Override
