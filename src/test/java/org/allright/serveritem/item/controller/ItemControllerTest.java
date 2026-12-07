@@ -292,14 +292,14 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: 본사 직원이 등록하면 201과 등록된 부품을 반환한다")
         void 등록_성공() throws Exception {
-            given(itemService.createItem(any(ItemCreateRequest.class))).willReturn(createItemResponse());
+            given(itemService.createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class))).willReturn(createItemResponse());
 
             postItem("HQ_STAFF", VALID_BODY)
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.sku").value("ENG-OIL-5W30-1L"))
                     .andExpect(jsonPath("$.active").value(true));
 
-            verify(itemService).createItem(any(ItemCreateRequest.class));
+            verify(itemService).createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class));
         }
 
         @Test
@@ -365,7 +365,7 @@ class ItemControllerTest {
         @Test
         @DisplayName("실패: SKU가 중복이면 409, DUPLICATE_SKU")
         void SKU_중복() throws Exception {
-            given(itemService.createItem(any(ItemCreateRequest.class)))
+            given(itemService.createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class)))
                     .willThrow(new BusinessException(ItemErrorCode.DUPLICATE_SKU));
 
             postItem("HQ_STAFF", VALID_BODY)
