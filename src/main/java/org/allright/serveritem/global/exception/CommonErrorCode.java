@@ -23,7 +23,7 @@ public enum CommonErrorCode implements ErrorCode {
     NOT_ACCEPTABLE(
             HttpStatus.NOT_ACCEPTABLE, "NOT_ACCEPTABLE", "요청한 응답 형식을 제공할 수 없습니다."),
     CONCURRENT_MODIFICATION(
-            HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요."),
+            HttpStatus.CONFLICT, "CONCURRENT_MODIFICATION", "다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 조회한 뒤 시도해 주세요."),
     CONTENT_TOO_LARGE(
             HttpStatus.CONTENT_TOO_LARGE, "CONTENT_TOO_LARGE", "요청 크기가 허용 범위를 초과했습니다."),
     UNSUPPORTED_MEDIA_TYPE(

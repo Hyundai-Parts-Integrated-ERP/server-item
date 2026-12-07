@@ -171,7 +171,7 @@ public interface ItemControllerDocs {
                             examples = @ExampleObject(name = "CONCURRENT_MODIFICATION", value = """
                                 {
                                     "code": "CONCURRENT_MODIFICATION",
-                                    "message": "다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요.",
+                                    "message": "다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 조회한 뒤 시도해 주세요.",
                                     "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
                                 }
                                 """)))
@@ -416,6 +416,7 @@ public interface ItemControllerDocs {
                     responseCode = "409",
                     description = """
                         - `CONCURRENT_MODIFICATION`: 요청한 `version`이 현재 버전과 다른 경우 (다른 사용자가 먼저 수정함)
+                            - 같은 `version`으로 재시도하면 계속 실패하므로, 부품을 다시 조회해 최신 `version`으로 요청해야 함
                         - `DUPLICATE_BARCODE`: 다른 부품이 이미 사용 중인 바코드인 경우 (동시 수정으로 충돌한 경우 포함)
                         """,
                     content = @Content(
@@ -425,7 +426,7 @@ public interface ItemControllerDocs {
                                     @ExampleObject(name = "CONCURRENT_MODIFICATION", value = """
                                         {
                                             "code": "CONCURRENT_MODIFICATION",
-                                            "message": "다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요.",
+                                            "message": "다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 조회한 뒤 시도해 주세요.",
                                             "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
                                         }
                                         """),
