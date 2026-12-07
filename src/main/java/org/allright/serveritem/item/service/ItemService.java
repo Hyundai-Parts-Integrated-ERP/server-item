@@ -78,8 +78,14 @@ public class ItemService {
         return ItemResponse.from(item);
     }
 
-    @Transactional
-    public ItemResponse createItem(ItemCreateRequest req) {
+    // @Transactional을 의도적으로 붙이지 않는다.
+    // 붙인다면 해당 메서드는 메서드 안의 모든 DB 작업이 하나의 트랜잭션으로 묶인다.
+    // 이때 saveAndFlush()에서 unique 제약 위반이 일어난다면 PostgreSQL은 그 트랜잭션을 막아버려서
+    // catch 안에서 existsBySku(), existsByBarcode()로 원인을 다시 조회할 수 없다. (500 발생)
+    // 그러나 @Transactional이 없으면 레포지토리 메서드마다 트랜잭션이 따로 열리므로
+    // 저장이 실패해도 catch 재조회는 새 트랜잭션에서 정상 실행된다.
+    // 실패한 뒤, 다시 시도하거나 다시 확인을 해야 하는 경우 일부터 트랜잭션을 나누는 건 흔한 패턴 중 하나이다. (get-or-create)
+    public ItemResponse createItem(String employeeNumber, ItemCreateRequest req) {
         if (itemRepository.existsBySku(req.sku())) {
             throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
         }
@@ -109,8 +115,17 @@ public class ItemService {
         try {
             itemRepository.saveAndFlush(item);
         } catch(DataIntegrityViolationException e) {
-            throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
+            log.info("부품 등록 unique 제약 위반 employeeNumber={} sku={} barcode={}",
+                    employeeNumber, req.sku(), barcode);
+            if (itemRepository.existsBySku(req.sku())) {
+                throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
+            }
+            if (barcode != null && itemRepository.existsByBarcode(barcode)) {
+                throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
+            }
         }
+
+        log.info("부품 등록 성공 employeeNumber={} sku={}", employeeNumber, req.sku());
         return ItemResponse.from(item);
     }
 }
