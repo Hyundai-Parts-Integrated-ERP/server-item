@@ -117,12 +117,12 @@ public class ItemService {
         } catch(DataIntegrityViolationException e) {
             log.info("부품 등록 unique 제약 위반 employeeNumber={} sku={} barcode={}",
                     employeeNumber, req.sku(), barcode);
-            if (itemRepository.existsBySku(req.sku())) {
-                throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
-            }
+
             if (barcode != null && itemRepository.existsByBarcode(barcode)) {
                 throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
             }
+
+            throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
         }
 
         log.info("부품 등록 성공 employeeNumber={} sku={}", employeeNumber, req.sku());
