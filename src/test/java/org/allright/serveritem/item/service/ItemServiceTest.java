@@ -43,6 +43,8 @@ class ItemServiceTest {
     private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-12-04T09:00:00Z"),
             ZoneId.of("Asia/Seoul"));
 
+    private static final String EMPLOYEE_NUMBER = "HQ001";
+
     @Mock
     private ItemRepository itemRepository;
 
@@ -242,7 +244,7 @@ class ItemServiceTest {
             given(itemRepository.existsBySku(SKU)).willReturn(false);
             given(itemRepository.existsByBarcode("8801234567890")).willReturn(false);
 
-            ItemResponse response = itemService.createItem(createRequest("8801234567890"));
+            ItemResponse response = itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890"));
 
             Item saved = captureSavedItem();
             assertThat(saved.getSku()).isEqualTo(SKU);
@@ -266,7 +268,7 @@ class ItemServiceTest {
         void 바코드_없음() {
             given(itemRepository.existsBySku(SKU)).willReturn(false);
 
-            itemService.createItem(createRequest(null));
+            itemService.createItem(EMPLOYEE_NUMBER, createRequest(null));
 
             verify(itemRepository, never()).existsByBarcode(anyString());
             assertThat(captureSavedItem().getBarcode()).isNull();
@@ -277,7 +279,7 @@ class ItemServiceTest {
         void 바코드_공백() {
             given(itemRepository.existsBySku(SKU)).willReturn(false);
 
-            itemService.createItem(createRequest("   "));
+            itemService.createItem(EMPLOYEE_NUMBER, createRequest("   "));
 
             verify(itemRepository, never()).existsByBarcode(anyString());
             assertThat(captureSavedItem().getBarcode()).isNull();
@@ -289,7 +291,7 @@ class ItemServiceTest {
             given(itemRepository.existsBySku(SKU)).willReturn(false);
             given(itemRepository.existsByBarcode("8801234567890")).willReturn(false);
 
-            itemService.createItem(createRequest("  8801234567890  "));
+            itemService.createItem(EMPLOYEE_NUMBER, createRequest("  8801234567890  "));
 
             assertThat(captureSavedItem().getBarcode()).isEqualTo("8801234567890");
         }
@@ -299,7 +301,7 @@ class ItemServiceTest {
         void SKU_중복() {
             given(itemRepository.existsBySku(SKU)).willReturn(true);
 
-            assertThatThrownBy(() -> itemService.createItem(createRequest("8801234567890")))
+            assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890")))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_SKU);
@@ -313,7 +315,7 @@ class ItemServiceTest {
             given(itemRepository.existsBySku(SKU)).willReturn(false);
             given(itemRepository.existsByBarcode("8801234567890")).willReturn(true);
 
-            assertThatThrownBy(() -> itemService.createItem(createRequest("8801234567890")))
+            assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890")))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
@@ -322,16 +324,31 @@ class ItemServiceTest {
         }
 
         @Test
-        @DisplayName("실패: 동시 등록으로 저장 시 unique 제약에 걸리면 DUPLICATE_SKU 예외로 변환한다")
-        void 동시_등록_제약_위반() {
-            given(itemRepository.existsBySku(SKU)).willReturn(false);
+        @DisplayName("실패: 동시 등록으로 SKU unique 제약에 걸리면 DUPLICATE_SKU 예외로 변환한다")
+        void 동시_등록_SKU_제약_위반() {
+            // 1번째 호출(저장 전 검사): false, 2번째 호출(catch 안 재조회): true
+            given(itemRepository.existsBySku(SKU)).willReturn(false, true);
             given(itemRepository.saveAndFlush(any(Item.class)))
                     .willThrow(new DataIntegrityViolationException("unique violation"));
 
-            assertThatThrownBy(() -> itemService.createItem(createRequest(null)))
+            assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest(null)))
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_SKU);
+        }
+
+        @Test
+        @DisplayName("실패: 동시 등록으로 바코드 unique 제약에 걸리면 DUPLICATE_BARCODE 예외로 변환한다")
+        void 동시_등록_바코드_제약_위반() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false, false);
+            given(itemRepository.existsByBarcode("8801234567890")).willReturn(false, true);
+            given(itemRepository.saveAndFlush(any(Item.class)))
+                    .willThrow(new DataIntegrityViolationException("unique violation"));
+
+            assertThatThrownBy(() -> itemService.createItem(EMPLOYEE_NUMBER, createRequest("8801234567890")))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
         }
     }
 }
