@@ -14,6 +14,7 @@ import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.dto.ItemUpdateRequest;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
@@ -170,7 +171,7 @@ public interface ItemControllerDocs {
                             examples = @ExampleObject(name = "CONCURRENT_MODIFICATION", value = """
                                 {
                                     "code": "CONCURRENT_MODIFICATION",
-                                    "message": "다른 요청이 처리 중입니다. 잠시 후 다시 시도해 주세요.",
+                                    "message": "다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 조회한 뒤 시도해 주세요.",
                                     "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
                                 }
                                 """)))
@@ -306,4 +307,144 @@ public interface ItemControllerDocs {
             String role,
             ItemCreateRequest req
     );
+
+    @Operation(summary = "부품 정보 수정",
+            description = """
+                부품의 이름·분류·단가·안전재고·설명·바코드를 수정함 (본사 직원 전용)
+                - `HQ_MANAGER`, `HQ_STAFF`, `ADMIN`만 호출할 수 있음
+                - 요청한 값으로 전체를 교체함 (설명·바코드를 비우거나 공백으로 보내면 삭제됨)
+                - SKU·단위·등록일시는 수정할 수 없음 (단위가 다르면 새 SKU로 등록)
+                - 활성 여부는 `PATCH /items/{sku}/active`로 변경함
+                - 바코드는 다른 부품과 중복될 수 없음 (자기 자신의 기존 바코드는 그대로 유지 가능)
+                - `version`은 조회 시 받은 값을 그대로 보내야 하며, 그 사이 다른 사용자가 수정했다면 409를 반환함
+                - 수정 성공 시 응답의 `version`은 1 증가한 값이므로, 다음 수정 요청에는 응답의 `version`을 사용해야 함
+                - 단가를 변경해도 이미 작성된 구매·발주 문서의 단가에는 영향이 없음
+                - 액세스 토큰 검증은 Gateway에서 처리하며, 사번·역할은 Gateway가 헤더로 전달함
+                """)
+    @io.swagger.v3.oas.annotations.parameters.RequestBody(
+            required = true,
+            content = @Content(
+                    mediaType = JSON,
+                    schema = @Schema(implementation = ItemUpdateRequest.class),
+                    examples = @ExampleObject(name = "부품 정보 수정", value = """
+                            {
+                                "name": "엔진오일 5W-30 1L (합성)",
+                                "category": "엔진/오일",
+                                "unitPrice": 9000,
+                                "safetyStock": 60,
+                                "description": "합성 엔진오일",
+                                "barcode": "8801234567890",
+                                "version": 3
+                            }
+                            """)))
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "수정 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class),
+                            examples = @ExampleObject(name = "수정된 부품", value = """
+                                {
+                                    "sku": "ENG-OIL-5W30-1L",
+                                    "name": "엔진오일 5W-30 1L (합성)",
+                                    "category": "엔진/오일",
+                                    "unit": "EA",
+                                    "unitPrice": 9000,
+                                    "safetyStock": 60,
+                                    "description": "합성 엔진오일",
+                                    "barcode": "8801234567890",
+                                    "active": true,
+                                    "createdAt": "2026-11-01T10:00:00+09:00",
+                                    "updatedAt": "2026-12-07T17:40:00+09:00",
+                                    "version": 4
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = """
+                        - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
+                          - `name`, `category` 누락·공백, 길이 초과
+                          - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
+                          - `version` 누락
+                          - JSON 형식 오류
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                                {
+                                    "code": "VALIDATION_ERROR",
+                                    "message": "입력값을 확인해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                    "errors": [
+                                        { "field": "unitPrice", "reason": "0보다 커야 합니다" }
+                                    ]
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "403",
+                    description = "- `FORBIDDEN`: 본사 직원(`HQ_MANAGER`, `HQ_STAFF`) 또는 `ADMIN`이 아닌 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "FORBIDDEN", value = """
+                                {
+                                    "code": "FORBIDDEN",
+                                    "message": "접근 권한이 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "- `ITEM_NOT_FOUND`: 해당 SKU의 부품이 없는 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "ITEM_NOT_FOUND", value = """
+                                {
+                                    "code": "ITEM_NOT_FOUND",
+                                    "message": "부품을 찾을 수 없습니다.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                }
+                                """))),
+
+            @ApiResponse(
+                    responseCode = "409",
+                    description = """
+                        - `CONCURRENT_MODIFICATION`: 요청한 `version`이 현재 버전과 다른 경우 (다른 사용자가 먼저 수정함)
+                            - 같은 `version`으로 재시도하면 계속 실패하므로, 부품을 다시 조회해 최신 `version`으로 요청해야 함
+                        - `DUPLICATE_BARCODE`: 다른 부품이 이미 사용 중인 바코드인 경우 (동시 수정으로 충돌한 경우 포함)
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = {
+                                    @ExampleObject(name = "CONCURRENT_MODIFICATION", value = """
+                                        {
+                                            "code": "CONCURRENT_MODIFICATION",
+                                            "message": "다른 사용자가 먼저 수정했습니다. 최신 정보를 다시 조회한 뒤 시도해 주세요.",
+                                            "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                        }
+                                        """),
+                                    @ExampleObject(name = "DUPLICATE_BARCODE", value = """
+                                        {
+                                            "code": "DUPLICATE_BARCODE",
+                                            "message": "이미 사용중인 바코드입니다.",
+                                            "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                                        }
+                                        """)
+                            }))
+    })
+    ItemResponse updateItem(
+            @Parameter(in = ParameterIn.HEADER, description = "사번. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ001")
+            String employeeNumber,
+            @Parameter(in = ParameterIn.HEADER, description = "역할. Gateway가 액세스 토큰에서 꺼내 넣으며 프론트는 보내지 않음", example = "HQ_STAFF")
+            String role,
+            @Parameter(in = ParameterIn.PATH, description = "부품 SKU", example = "ENG-OIL-5W30-1L")
+            String sku,
+            ItemUpdateRequest req);
 }

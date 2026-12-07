@@ -11,6 +11,7 @@ import org.allright.serveritem.item.domain.Role;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
+import org.allright.serveritem.item.dto.ItemUpdateRequest;
 import org.allright.serveritem.item.service.ItemService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
@@ -62,6 +63,18 @@ public class ItemController implements ItemControllerDocs {
     ) {
         requireItemManageRole(role);
         return itemService.createItem(employeeNumber, req);
+    }
+
+    @Override
+    @PatchMapping("/{sku}")
+    public ItemResponse updateItem(
+            @RequestHeader(AuthHeaders.EMPLOYEE_NUMBER) String employeeNumber,
+            @RequestHeader(AuthHeaders.ROLE) String role,
+            @PathVariable String sku,
+            @Valid @RequestBody ItemUpdateRequest req
+    ) {
+        requireItemManageRole(role);
+        return itemService.updateItem(employeeNumber, sku, req);
     }
 
     private void requireItemManageRole(String role) {
