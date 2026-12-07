@@ -7,9 +7,11 @@ import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
+import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -73,6 +75,42 @@ public class ItemService {
         log.info("부품 활성 상태 변경 employeeNumber={} sku={} active={} version={}",
                 employeeNumber, sku, req.active(), item.getVersion());
 
+        return ItemResponse.from(item);
+    }
+
+    @Transactional
+    public ItemResponse createItem(ItemCreateRequest req) {
+        if (itemRepository.existsBySku(req.sku())) {
+            throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
+        }
+
+        String barcode = req.barcode() == null || req.barcode().isBlank()
+                ? null
+                : req.barcode().trim();
+        if (barcode != null && itemRepository.existsByBarcode(barcode)) {
+            throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
+        }
+
+        Item item = Item.builder()
+                .sku(req.sku())
+                .name(req.name())
+                .category(req.category())
+                .unit(req.unit())
+                .unitPrice(req.unitPrice())
+                .safetyStock(req.safetyStock())
+                .barcode(barcode)
+                .description(req.description())
+                .active(true)
+                .at(OffsetDateTime.now(clock))
+                .build();
+
+        // 동시 등록 시 500이 나오는 것을 방지. (DataIntegrityViolationException: unique 제약에 걸림)
+        // save() 로도 충분하지만, 그 의도를 드러내기 위해 saveAndFlush() 사용
+        try {
+            itemRepository.saveAndFlush(item);
+        } catch(DataIntegrityViolationException e) {
+            throw new BusinessException(ItemErrorCode.DUPLICATE_SKU);
+        }
         return ItemResponse.from(item);
     }
 }
