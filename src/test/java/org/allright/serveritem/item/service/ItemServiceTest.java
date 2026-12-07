@@ -5,6 +5,7 @@ import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
+import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
@@ -13,9 +14,11 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
 import org.springframework.test.util.ReflectionTestUtils;
 
@@ -25,6 +28,8 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
@@ -210,6 +215,123 @@ class ItemServiceTest {
                     .isEqualTo(ItemErrorCode.ITEM_NOT_FOUND);
 
 
+        }
+    }
+
+    @Nested
+    @DisplayName("createItem")
+    class CreateItem {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+
+        private ItemCreateRequest createRequest(String barcode) {
+            return new ItemCreateRequest(
+                    SKU, "엔진오일 5W-30 1L", "엔진/오일", "EA",
+                    8500, 50, barcode, "합성 엔진오일");
+        }
+
+        private Item captureSavedItem() {
+            ArgumentCaptor<Item> captor = ArgumentCaptor.forClass(Item.class);
+            verify(itemRepository).saveAndFlush(captor.capture());
+            return captor.getValue();
+        }
+
+        @Test
+        @DisplayName("성공: 요청 값으로 부품을 저장하고 활성 상태, 현재 시각으로 생성한다")
+        void 등록_성공() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.existsByBarcode("8801234567890")).willReturn(false);
+
+            ItemResponse response = itemService.createItem(createRequest("8801234567890"));
+
+            Item saved = captureSavedItem();
+            assertThat(saved.getSku()).isEqualTo(SKU);
+            assertThat(saved.getName()).isEqualTo("엔진오일 5W-30 1L");
+            assertThat(saved.getCategory()).isEqualTo("엔진/오일");
+            assertThat(saved.getUnit()).isEqualTo("EA");
+            assertThat(saved.getUnitPrice()).isEqualTo(8500);
+            assertThat(saved.getSafetyStock()).isEqualTo(50);
+            assertThat(saved.getBarcode()).isEqualTo("8801234567890");
+            assertThat(saved.getDescription()).isEqualTo("합성 엔진오일");
+            assertThat(saved.isActive()).isTrue();
+            assertThat(saved.getCreatedAt()).isEqualTo(OffsetDateTime.now(CLOCK));
+            assertThat(saved.getUpdatedAt()).isEqualTo(OffsetDateTime.now(CLOCK));
+
+            assertThat(response.sku()).isEqualTo(SKU);
+            assertThat(response.active()).isTrue();
+        }
+
+        @Test
+        @DisplayName("성공: 바코드가 없으면 바코드 중복 검사를 하지 않고 null로 저장한다")
+        void 바코드_없음() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+
+            itemService.createItem(createRequest(null));
+
+            verify(itemRepository, never()).existsByBarcode(anyString());
+            assertThat(captureSavedItem().getBarcode()).isNull();
+        }
+
+        @Test
+        @DisplayName("성공: 공백뿐인 바코드는 null로 저장한다")
+        void 바코드_공백() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+
+            itemService.createItem(createRequest("   "));
+
+            verify(itemRepository, never()).existsByBarcode(anyString());
+            assertThat(captureSavedItem().getBarcode()).isNull();
+        }
+
+        @Test
+        @DisplayName("성공: 바코드 앞뒤 공백은 제거하고 저장한다")
+        void 바코드_trim() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.existsByBarcode("8801234567890")).willReturn(false);
+
+            itemService.createItem(createRequest("  8801234567890  "));
+
+            assertThat(captureSavedItem().getBarcode()).isEqualTo("8801234567890");
+        }
+
+        @Test
+        @DisplayName("실패: 이미 존재하는 SKU면 DUPLICATE_SKU 예외가 발생하고 저장하지 않는다")
+        void SKU_중복() {
+            given(itemRepository.existsBySku(SKU)).willReturn(true);
+
+            assertThatThrownBy(() -> itemService.createItem(createRequest("8801234567890")))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_SKU);
+
+            verify(itemRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("실패: 이미 존재하는 바코드면 DUPLICATE_BARCODE 예외가 발생하고 저장하지 않는다")
+        void 바코드_중복() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.existsByBarcode("8801234567890")).willReturn(true);
+
+            assertThatThrownBy(() -> itemService.createItem(createRequest("8801234567890")))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
+
+            verify(itemRepository, never()).saveAndFlush(any());
+        }
+
+        @Test
+        @DisplayName("실패: 동시 등록으로 저장 시 unique 제약에 걸리면 DUPLICATE_SKU 예외로 변환한다")
+        void 동시_등록_제약_위반() {
+            given(itemRepository.existsBySku(SKU)).willReturn(false);
+            given(itemRepository.saveAndFlush(any(Item.class)))
+                    .willThrow(new DataIntegrityViolationException("unique violation"));
+
+            assertThatThrownBy(() -> itemService.createItem(createRequest(null)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.DUPLICATE_SKU);
         }
     }
 }
