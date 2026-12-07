@@ -21,6 +21,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.*;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.*;
@@ -485,6 +486,22 @@ class ItemServiceTest {
                     .isInstanceOf(BusinessException.class)
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.DUPLICATE_BARCODE);
+        }
+
+        @Test
+        @DisplayName("실패: 동시 수정으로 저장 시 버전 충돌이 나면 CONCURRENT_MODIFICATION 예외로 변환한다")
+        void 동시_수정_버전_충돌() {
+            Item item = createItemWithVersion(3L);
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item));
+            given(itemRepository.existsByBarcodeAndSkuNot("8809999999999", SKU)).willReturn(false);
+            given(itemRepository.saveAndFlush(item))
+                    .willThrow(new ObjectOptimisticLockingFailureException(Item.class, item.getId()));
+
+            assertThatThrownBy(() -> itemService.updateItem(
+                    EMPLOYEE_NUMBER, SKU, updateRequest("8809999999999", 3L)))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(CommonErrorCode.CONCURRENT_MODIFICATION);
         }
     }
 }

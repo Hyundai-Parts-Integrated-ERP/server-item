@@ -15,6 +15,7 @@ import org.allright.serveritem.item.repository.ItemRepository;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -143,18 +144,21 @@ public class ItemService {
         }
 
         // 요청으로 온 바코드를 다른 부품이 사용하고 있는지 확인
-        String barcode = req.barcode() == null || req.barcode().isBlank()
-                ? null
-                : req.barcode().trim();
+        String barcode = trimToNull(req.barcode());
         if (barcode != null && itemRepository.existsByBarcodeAndSkuNot(barcode, sku)) {
             throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
         }
 
-        item.update(req.name(), req.category(), req.unitPrice(), req.safetyStock(),
-                req.description(), barcode, OffsetDateTime.now(clock));
+        item.update(req.name().trim(), req.category().trim(), req.unitPrice(), req.safetyStock(),
+                trimToNull(req.description()), barcode, OffsetDateTime.now(clock));
 
         try {
             itemRepository.saveAndFlush(item);
+        } catch (ObjectOptimisticLockingFailureException e) {
+            // version 검사를 동시에 통과한 뒤, 늦게 저장한 쪽이 @Version에 막힌 경우
+            log.info("부품 수정 충돌 employeeNumber={} sku={} requestVersion={}",
+                    employeeNumber, sku, req.version());
+            throw new BusinessException(CommonErrorCode.CONCURRENT_MODIFICATION);
         } catch (DataIntegrityViolationException e) {
             log.info("부품 수정 바코드 unique 제약 위반 employeeNumber={} sku={} barcode={} version={}",
                     employeeNumber, sku, barcode, item.getVersion());
