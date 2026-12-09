@@ -507,4 +507,109 @@ class ItemServiceTest {
                     .isEqualTo(CommonErrorCode.CONCURRENT_MODIFICATION);
         }
     }
+
+    @Nested
+    @DisplayName("getItemByCode")
+    class GetItemByCode {
+
+        private static final String SKU = "ENG-OIL-5W30-1L";
+        private static final String BARCODE = "8801234567890";
+
+        private Item item(String sku, String barcode, boolean active) {
+            return Item.builder()
+                    .sku(sku)
+                    .name("엔진오일 5W-30 1L")
+                    .category("엔진/오일")
+                    .unit("EA")
+                    .unitPrice(8500)
+                    .safetyStock(50)
+                    .active(active)
+                    .barcode(barcode)
+                    .at(CREATED_AT)
+                    .build();
+        }
+
+        @Test
+        @DisplayName("성공: 바코드가 일치하면 SKU는 조회하지 않고 반환한다.")
+        void 바코드_일치() {
+            given(itemRepository.findByBarcode(BARCODE))
+                    .willReturn(Optional.of(item(SKU, BARCODE, true)));
+
+            ItemResponse response = itemService.getItemByCode(BARCODE);
+
+            assertThat(response.sku()).isEqualTo(SKU);
+            assertThat(response.barcode()).isEqualTo(BARCODE);
+            verify(itemRepository, never()).findBySku(any());
+        }
+
+        @Test
+        @DisplayName("성공: 바코드가 없으면 SKU로 조회한다.")
+        void SKU_일치() {
+            given(itemRepository.findByBarcode(SKU)).willReturn(Optional.empty());
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item(SKU, BARCODE, true)));
+
+            ItemResponse response = itemService.getItemByCode(SKU);
+
+            assertThat(response.sku()).isEqualTo(SKU);
+        }
+
+        @Test
+        @DisplayName("성공: 바코드가 없는 부품도 SKU로 조회된다.")
+        void 바코드_없는_부품() {
+            given(itemRepository.findByBarcode(SKU)).willReturn(Optional.empty());
+            given(itemRepository.findBySku(SKU)).willReturn(Optional.of(item(SKU, null, true)));
+
+            ItemResponse response = itemService.getItemByCode(SKU);
+
+            assertThat(response.sku()).isEqualTo(SKU);
+            assertThat(response.barcode()).isNull();
+        }
+
+        @Test
+        @DisplayName("성공: 어떤 부품의 바코드가 다른 부품의 SKU와 같으면 바코드 일치 부품이 우선한다.")
+        void 바코드_우선() {
+            String code = "DUP-CODE";
+            given(itemRepository.findByBarcode(code))
+                    .willReturn(Optional.of(item("BARCODE-OWNER", code, true)));
+
+            ItemResponse response = itemService.getItemByCode(code);
+
+            assertThat(response.sku()).isEqualTo("BARCODE-OWNER");
+            verify(itemRepository, never()).findBySku(any());
+        }
+
+        @Test
+        @DisplayName("성공: 비활성 부품도 active=false로 반환한다.")
+        void 비활성_부품() {
+            given(itemRepository.findByBarcode(BARCODE))
+                    .willReturn(Optional.of(item(SKU, BARCODE, false)));
+
+            ItemResponse response = itemService.getItemByCode(BARCODE);
+
+            assertThat(response.active()).isFalse();
+        }
+
+        @Test
+        @DisplayName("성공: 앞뒤 공백과 개행을 제거한 뒤 조회한다.")
+        void 공백_제거() {
+            given(itemRepository.findByBarcode(BARCODE))
+                    .willReturn(Optional.of(item(SKU, BARCODE, true)));
+
+            ItemResponse response = itemService.getItemByCode("  " + BARCODE + "\n");
+
+            assertThat(response.sku()).isEqualTo(SKU);
+        }
+
+        @Test
+        @DisplayName("실패: 바코드와 SKU 모두 일치하지 않으면 ITEM_NOT_FOUND")
+        void 일치_없음() {
+            given(itemRepository.findByBarcode("UNKNOWN")).willReturn(Optional.empty());
+            given(itemRepository.findBySku("UNKNOWN")).willReturn(Optional.empty());
+
+            assertThatThrownBy(() -> itemService.getItemByCode("UNKNOWN"))
+                    .isInstanceOf(BusinessException.class)
+                    .extracting("errorCode")
+                    .isEqualTo(ItemErrorCode.ITEM_NOT_FOUND);
+        }
+    }
 }
