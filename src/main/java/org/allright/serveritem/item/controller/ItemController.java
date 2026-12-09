@@ -77,6 +77,12 @@ public class ItemController implements ItemControllerDocs {
         return itemService.updateItem(employeeNumber, sku, req);
     }
 
+    @Override
+    @GetMapping("/lookup")
+    public ItemResponse getItemByCode(@RequestParam String code) {
+        return itemService.getItemByCode(code);
+    }
+
     private void requireItemManageRole(String role) {
         if (!Role.HQ_MANAGER.name().equals(role)
                 && !Role.HQ_STAFF.name().equals(role)

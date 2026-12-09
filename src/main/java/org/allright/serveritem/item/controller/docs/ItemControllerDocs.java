@@ -447,4 +447,57 @@ public interface ItemControllerDocs {
             @Parameter(in = ParameterIn.PATH, description = "부품 SKU", example = "ENG-OIL-5W30-1L")
             String sku,
             ItemUpdateRequest req);
+
+    @Operation(summary = "코드로 부품 단건 조회 (바코드 스캔·코드 입력)",
+            description = """
+            스캔하거나 입력한 값 하나로 부품 하나를 조회함
+            - 조회 순서: **바코드 정확 일치 → SKU 정확 일치** (스캔이 주 용도이므로 바코드 우선)
+            - 부분 일치 검색이 아님. 결과는 항상 0건 또는 1건
+            - 앞뒤 공백은 제거한 뒤 조회함
+            - 비활성(`active=false`) 부품도 조회됨. 출고·발주 가능 여부는 호출하는 쪽에서 판단
+            - 액세스 토큰 검증은 Gateway에서 처리함
+            """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "조회 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ItemResponse.class))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = "- `VALIDATION_ERROR`: `code`가 없거나 빈 값인 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                            {
+                                "code": "VALIDATION_ERROR",
+                                "message": "입력값을 확인해 주세요.",
+                                "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                "errors": [
+                                    { "field": "code", "reason": "필수 입력값입니다." }
+                                ]
+                            }
+                            """))),
+
+            @ApiResponse(
+                    responseCode = "404",
+                    description = "- `ITEM_NOT_FOUND`: 바코드와 SKU 모두 일치하는 부품이 없는 경우",
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "ITEM_NOT_FOUND", value = """
+                            {
+                                "code": "ITEM_NOT_FOUND",
+                                "message": "부품을 찾을 수 없습니다.",
+                                "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47"
+                            }
+                            """)))
+    })
+    ItemResponse getItemByCode(
+            @Parameter(in = ParameterIn.QUERY, required = true,
+                    description = "스캔·입력 값 (바코드 또는 SKU)", example = "8801234567890")
+            String code);
 }
