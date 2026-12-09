@@ -4,6 +4,7 @@ import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
+import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
@@ -32,8 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.*;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -500,6 +500,77 @@ class ItemControllerTest {
             patchItem("HQ_STAFF", VALID_BODY)
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.code").value("DUPLICATE_BARCODE"));
+        }
+    }
+
+    @Nested
+    @DisplayName("GET /items/lookup")
+    class GetItemByCode {
+
+        private static final String LOOKUP_URL = ITEMS_URL + "/lookup";
+        private static final String BARCODE = "8801234567890";
+
+        @Test
+        @DisplayName("성공: code로 조회한 부품을 단건으로 응답한다. - 200")
+        void 코드로_조회() throws Exception {
+            given(itemService.getItemByCode(BARCODE)).willReturn(createItemResponse());
+
+            mockMvc.perform(get(LOOKUP_URL).param("code", BARCODE))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.sku").value("ENG-OIL-5W30-1L"))
+                    .andExpect(jsonPath("$.barcode").value(BARCODE))
+                    .andExpect(jsonPath("$.active").value(true))
+                    .andExpect(jsonPath("$.version").value(0));
+
+            verify(itemService).getItemByCode(BARCODE);
+        }
+
+        @Test
+        @DisplayName("성공: /lookup은 /{sku}가 아니라 코드 조회로 매칭된다.")
+        void 경로_우선순위() throws Exception {
+            given(itemService.getItemByCode(BARCODE)).willReturn(createItemResponse());
+
+            mockMvc.perform(get(LOOKUP_URL).param("code", BARCODE))
+                    .andExpect(status().isOk());
+
+            verify(itemService, never()).getItem(any());
+        }
+
+        @Test
+        @DisplayName("실패: code 파라미터가 없으면 - 400, VALIDATION_ERROR")
+        void code_누락() throws Exception {
+            mockMvc.perform(get(LOOKUP_URL))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("code"));
+
+            verifyNoInteractions(itemService);
+        }
+
+        @Test
+        @DisplayName("실패: code가 빈 값이면 - 400, VALIDATION_ERROR")
+        void code_빈값() throws Exception {
+            given(itemService.getItemByCode(" "))
+                    .willThrow(new BusinessException(CommonErrorCode.VALIDATION_ERROR,
+                            List.of(new ErrorResponse.FieldViolation("code", "필수 입력값입니다."))));
+
+            mockMvc.perform(get(LOOKUP_URL).param("code", " "))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("code"));
+        }
+
+        @Test
+        @DisplayName("실패: 일치하는 부품이 없으면 - 404, ITEM_NOT_FOUND")
+        void 알_수_없는_코드() throws Exception {
+            given(itemService.getItemByCode("UNKNOWN"))
+                    .willThrow(new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+            mockMvc.perform(get(LOOKUP_URL).param("code", "UNKNOWN"))
+                    .andExpect(status().isNotFound())
+                    .andExpect(jsonPath("$.code").value("ITEM_NOT_FOUND"))
+                    .andExpect(jsonPath("$.message").value("부품을 찾을 수 없습니다."))
+                    .andExpect(jsonPath("$.traceId").exists());
         }
     }
 }
