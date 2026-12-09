@@ -169,6 +169,16 @@ public class ItemService {
         return ItemResponse.from(item);
     }
 
+    @Transactional(readOnly = true)
+    public ItemResponse getItemByCode(String code) {
+        String normalized = code.trim();
+        Item item = itemRepository.findByBarcode(normalized)
+                .or(() -> itemRepository.findBySku(normalized))
+                .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));
+
+        return ItemResponse.from(item);
+    }
+
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
