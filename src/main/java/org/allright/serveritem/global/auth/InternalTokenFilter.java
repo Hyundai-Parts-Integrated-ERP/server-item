@@ -97,7 +97,7 @@ public class InternalTokenFilter extends OncePerRequestFilter {
         }
 
         // 필터를 통과하면(토큰이 맞으면) 다름 필터로 넘긴다.
-        // 최종적으로 모든 필터를 통과하면 ItemInternalController까지 도달한다.
+        // 최종적으로 모든 필터를 통과하면 InternalItemController까지 도달한다.
         chain.doFilter(request, response);
     }
 }

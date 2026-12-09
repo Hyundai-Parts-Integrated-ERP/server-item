@@ -2,7 +2,7 @@ package org.allright.serveritem.item.controller;
 
 import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.item.dto.ItemLookupResponse;
-import org.allright.serveritem.item.service.ItemInternalService;
+import org.allright.serveritem.item.service.InternalItemService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -27,8 +27,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(ItemInternalController.class)
-class ItemInternalControllerTest {
+@WebMvcTest(InternalItemController.class)
+class InternalItemControllerTest {
 
     private static final String LOOKUP_URL = "/internal/items/lookup";
     private static final String TOKEN = "test-internal-token";
@@ -37,7 +37,7 @@ class ItemInternalControllerTest {
     private MockMvc mockMvc;
 
     @MockitoBean
-    private ItemInternalService itemInternalService;
+    private InternalItemService internalItemService;
 
     // 올바른 내부 토큰이 붙은 lookup 요청
     private MockHttpServletRequestBuilder lookup() {
@@ -45,8 +45,15 @@ class ItemInternalControllerTest {
     }
 
     private ItemLookupResponse createLookupResponse(String sku, boolean active) {
-        return new ItemLookupResponse(sku, "엔진오일 5W-30 1L", "EA", "엔진/오일",
-                8500, 50, active);
+        return ItemLookupResponse.builder()
+                .sku(sku)
+                .name("엔진오일 5W-30 1L")
+                .unit("EA")
+                .category("엔진/오일")
+                .unitPrice(8500)
+                .safetyStock(50)
+                .active(active)
+                .build();
     }
 
     private String skusJson(List<String> skus) {
@@ -70,7 +77,7 @@ class ItemInternalControllerTest {
                     .andExpect(jsonPath("$.message").value("인증이 필요합니다."))
                     .andExpect(jsonPath("$.traceId").isNotEmpty());
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -83,7 +90,7 @@ class ItemInternalControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -96,7 +103,7 @@ class ItemInternalControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -109,7 +116,7 @@ class ItemInternalControllerTest {
                     .andExpect(status().isUnauthorized())
                     .andExpect(jsonPath("$.code").value("UNAUTHENTICATED"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
     }
 
@@ -121,7 +128,7 @@ class ItemInternalControllerTest {
         @DisplayName("성공: 요청한 SKU 목록을 그대로 서비스에 전달하고 조회 결과를 반환한다")
         void 일괄_조회_성공() throws Exception {
             List<String> skus = List.of("ENG-OIL-5W30-1L", "ENG-OIL-0W20-4L");
-            given(itemInternalService.getItemsBySkus(skus)).willReturn(List.of(
+            given(internalItemService.getItemsBySkus(skus)).willReturn(List.of(
                     createLookupResponse("ENG-OIL-5W30-1L", true),
                     createLookupResponse("ENG-OIL-0W20-4L", false)));
 
@@ -139,13 +146,13 @@ class ItemInternalControllerTest {
                     .andExpect(jsonPath("$[0].active").value(true))
                     .andExpect(jsonPath("$[1].active").value(false));
 
-            verify(itemInternalService).getItemsBySkus(skus);
+            verify(internalItemService).getItemsBySkus(skus);
         }
 
         @Test
         @DisplayName("성공: 일치하는 SKU가 하나도 없으면 404가 아니라 200과 빈 배열을 반환한다")
         void 조회_결과_없음() throws Exception {
-            given(itemInternalService.getItemsBySkus(anyList())).willReturn(List.of());
+            given(internalItemService.getItemsBySkus(anyList())).willReturn(List.of());
 
             mockMvc.perform(lookup()
                             .contentType(MediaType.APPLICATION_JSON)
@@ -158,7 +165,7 @@ class ItemInternalControllerTest {
         @DisplayName("성공: SKU가 정확히 500개면 허용된다")
         void 최대_개수_경계값() throws Exception {
             List<String> skus = IntStream.rangeClosed(1, 500).mapToObj(i -> "SKU-" + i).toList();
-            given(itemInternalService.getItemsBySkus(anyList())).willReturn(List.of());
+            given(internalItemService.getItemsBySkus(anyList())).willReturn(List.of());
 
             mockMvc.perform(lookup()
                             .contentType(MediaType.APPLICATION_JSON)
@@ -176,7 +183,7 @@ class ItemInternalControllerTest {
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.errors[0].field").value("skus"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -189,7 +196,7 @@ class ItemInternalControllerTest {
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.errors[0].field").value("skus"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -201,7 +208,7 @@ class ItemInternalControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -216,7 +223,7 @@ class ItemInternalControllerTest {
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
                     .andExpect(jsonPath("$.errors[0].field").value("skus"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -226,7 +233,7 @@ class ItemInternalControllerTest {
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"));
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test
@@ -237,7 +244,7 @@ class ItemInternalControllerTest {
                             .content("{\"skus\": [\"ENG-OIL-5W30-1L\""))
                     .andExpect(status().isBadRequest());
 
-            verifyNoInteractions(itemInternalService);
+            verifyNoInteractions(internalItemService);
         }
 
         @Test

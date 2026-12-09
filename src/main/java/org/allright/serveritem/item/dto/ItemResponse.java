@@ -1,28 +1,30 @@
 package org.allright.serveritem.item.dto;
 
+import lombok.Builder;
 import org.allright.serveritem.item.domain.Item;
 
 import java.time.OffsetDateTime;
 
+@Builder
 public record ItemResponse(
         String sku, String name, String category, String unit, int unitPrice,
         int safetyStock, String description, String barcode, boolean active,
         OffsetDateTime createdAt, OffsetDateTime updatedAt, long version
 ) {
     public static ItemResponse from(Item item) {
-        return new ItemResponse(
-                item.getSku(),
-                item.getName(),
-                item.getCategory(),
-                item.getUnit(),
-                item.getUnitPrice(),
-                item.getSafetyStock(),
-                item.getDescription(),
-                item.getBarcode(),
-                item.isActive(),
-                item.getCreatedAt(),
-                item.getUpdatedAt(),
-                item.getVersion()
-        );
+        return ItemResponse.builder()
+                .sku(item.getSku())
+                .name(item.getName())
+                .category(item.getCategory())
+                .unit(item.getUnit())
+                .unitPrice(item.getUnitPrice())
+                .safetyStock(item.getSafetyStock())
+                .description(item.getDescription())
+                .barcode(item.getBarcode())
+                .active(item.isActive())
+                .createdAt(item.getCreatedAt())
+                .updatedAt(item.getUpdatedAt())
+                .version(item.getVersion())
+                .build();
     }
 }

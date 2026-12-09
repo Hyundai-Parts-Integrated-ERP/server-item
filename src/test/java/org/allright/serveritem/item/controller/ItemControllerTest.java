@@ -58,10 +58,19 @@ class ItemControllerTest {
     }
 
     private ItemResponse createItemResponse() {
-        return new ItemResponse(
-                "ENG-OIL-5W30-1L", "엔진오일 5W-30 1L", "엔진/오일", "EA",
-                8500, 50 ,null, "8801234567890", true,
-                CREATED_AT, CREATED_AT, 0L);
+        return ItemResponse.builder()
+                .sku("ENG-OIL-5W30-1L")
+                .name("엔진오일 5W-30 1L")
+                .category("엔진/오일")
+                .unit("EA")
+                .unitPrice(8500)
+                .safetyStock(50)
+                .barcode("8801234567890")
+                .active(true)
+                .createdAt(CREATED_AT)
+                .updatedAt(CREATED_AT)
+                .version(0L)
+                .build();
     }
 
     @Nested
@@ -116,10 +125,8 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: 응답 JSON이 content, page, size, totalElements, totalPages 구조다")
         void 반환_형태() throws Exception {
-            ItemResponse item = new ItemResponse(
-                    "ENG-OIL-5W30-1L", "엔진오일 5W-30 1L", "엔진/오일", "EA", 8500,
-                    50, null, "8801234567890", true,
-                    CREATED_AT, CREATED_AT, 0L);
+            ItemResponse item = createItemResponse();
+
             given(itemService.getItems(any()))
                     .willReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
 
