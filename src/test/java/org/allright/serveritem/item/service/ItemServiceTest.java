@@ -611,5 +611,18 @@ class ItemServiceTest {
                     .extracting("errorCode")
                     .isEqualTo(ItemErrorCode.ITEM_NOT_FOUND);
         }
+
+        @Test
+        @DisplayName("실패: code가 빈 값이거나 공백이면 VALIDATION_ERROR")
+        void 빈_코드() {
+            for (String blank : List.of("", "   ", "\n")) {
+                assertThatThrownBy(() -> itemService.getItemByCode(blank))
+                        .isInstanceOf(BusinessException.class)
+                        .extracting("errorCode")
+                        .isEqualTo(CommonErrorCode.VALIDATION_ERROR);
+            }
+
+            verifyNoInteractions(itemRepository);
+        }
     }
 }

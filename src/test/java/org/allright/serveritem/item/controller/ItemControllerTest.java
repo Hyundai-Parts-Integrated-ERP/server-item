@@ -4,6 +4,7 @@ import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
+import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
 import org.allright.serveritem.item.dto.ItemResponse;
@@ -547,16 +548,16 @@ class ItemControllerTest {
         }
 
         @Test
-        @DisplayName("실패: code가 빈 값이거나 공백이면 - 400, VALIDATION_ERROR")
+        @DisplayName("실패: code가 빈 값이면 - 400, VALIDATION_ERROR")
         void code_빈값() throws Exception {
-            for (String blank : List.of("", "   ")) {
-                mockMvc.perform(get(LOOKUP_URL).param("code", blank))
-                        .andExpect(status().isBadRequest())
-                        .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
-                        .andExpect(jsonPath("$.errors[0].field").value("code"));
-            }
+            given(itemService.getItemByCode(" "))
+                    .willThrow(new BusinessException(CommonErrorCode.VALIDATION_ERROR,
+                            List.of(new ErrorResponse.FieldViolation("code", "필수 입력값입니다."))));
 
-            verifyNoInteractions(itemService);
+            mockMvc.perform(get(LOOKUP_URL).param("code", " "))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.code").value("VALIDATION_ERROR"))
+                    .andExpect(jsonPath("$.errors[0].field").value("code"));
         }
 
         @Test

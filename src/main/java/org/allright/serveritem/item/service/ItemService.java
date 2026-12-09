@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
+import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
 import org.allright.serveritem.item.dto.ItemCreateRequest;
@@ -21,6 +22,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
 import java.time.OffsetDateTime;
+import java.util.List;
 import java.util.Objects;
 
 @Slf4j
@@ -171,7 +173,13 @@ public class ItemService {
 
     @Transactional(readOnly = true)
     public ItemResponse getItemByCode(String code) {
-        String normalized = code.trim();
+        String normalized = code == null ? "" : code.trim();
+
+        if (normalized.isEmpty()) {
+            throw new BusinessException(CommonErrorCode.VALIDATION_ERROR,
+                    List.of(new ErrorResponse.FieldViolation("code", "필수 입력값입니다.")));
+        }
+
         Item item = itemRepository.findByBarcode(normalized)
                 .or(() -> itemRepository.findBySku(normalized))
                 .orElseThrow(() -> new BusinessException(ItemErrorCode.ITEM_NOT_FOUND));

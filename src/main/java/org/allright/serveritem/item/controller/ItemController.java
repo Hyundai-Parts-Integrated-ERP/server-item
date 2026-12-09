@@ -1,7 +1,6 @@
 package org.allright.serveritem.item.controller;
 
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.NotBlank;
 import lombok.RequiredArgsConstructor;
 import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
@@ -80,7 +79,7 @@ public class ItemController implements ItemControllerDocs {
 
     @Override
     @GetMapping("/lookup")
-    public ItemResponse getItemByCode(@RequestParam @NotBlank String code) {
+    public ItemResponse getItemByCode(@RequestParam String code) {
         return itemService.getItemByCode(code);
     }
 
