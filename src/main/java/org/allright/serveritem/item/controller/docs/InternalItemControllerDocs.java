@@ -13,7 +13,7 @@ import org.allright.serveritem.item.dto.ItemLookupResponse;
 import java.util.List;
 
 @Tag(name = "Item (Internal)", description = "서비스 간 내부 호출 전용")
-public interface ItemInternalControllerDocs {
+public interface InternalItemControllerDocs {
     @Operation(summary = "SKU 목록으로 부품 일괄 조회",
             description = """
                       서비스 간 내부 호출 전용 API (Gateway를 통해 외부에서 접근 불가)

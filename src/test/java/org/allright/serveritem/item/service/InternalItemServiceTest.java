@@ -20,7 +20,7 @@ import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.verify;
 
 @ExtendWith(MockitoExtension.class)
-class ItemInternalServiceTest {
+class InternalItemServiceTest {
 
     private static final OffsetDateTime CREATED_AT =
             OffsetDateTime.of(2026, 11, 1, 10,
@@ -30,7 +30,7 @@ class ItemInternalServiceTest {
     private ItemRepository itemRepository;
 
     @InjectMocks
-    private ItemInternalService itemInternalService;
+    private InternalItemService internalItemService;
 
     private Item createItem(String sku, boolean active) {
         return Item.builder()
@@ -57,7 +57,7 @@ class ItemInternalServiceTest {
                     createItem("ENG-OIL-5W30-1L", true),
                     createItem("ENG-OIL-0W20-4L", true)));
 
-            List<ItemLookupResponse> result = itemInternalService.getItemsBySkus(skus);
+            List<ItemLookupResponse> result = internalItemService.getItemsBySkus(skus);
 
             assertThat(result).extracting(ItemLookupResponse::sku)
                     .containsExactlyInAnyOrder("ENG-OIL-5W30-1L", "ENG-OIL-0W20-4L");
@@ -71,7 +71,7 @@ class ItemInternalServiceTest {
             given(itemRepository.findAllBySkuIn(skus))
                     .willReturn(List.of(createItem("ENG-OIL-5W30-1L", true)));
 
-            ItemLookupResponse response = itemInternalService.getItemsBySkus(skus).getFirst();
+            ItemLookupResponse response = internalItemService.getItemsBySkus(skus).getFirst();
 
             assertThat(response.sku()).isEqualTo("ENG-OIL-5W30-1L");
             assertThat(response.name()).isEqualTo("엔진오일 5W-30 1L");
@@ -89,7 +89,7 @@ class ItemInternalServiceTest {
             given(itemRepository.findAllBySkuIn(skus))
                     .willReturn(List.of(createItem("ENG-OIL-5W30-1L", true)));
 
-            List<ItemLookupResponse> result = itemInternalService.getItemsBySkus(skus);
+            List<ItemLookupResponse> result = internalItemService.getItemsBySkus(skus);
 
             assertThat(result).extracting(ItemLookupResponse::sku)
                     .containsExactly("ENG-OIL-5W30-1L");
@@ -101,7 +101,7 @@ class ItemInternalServiceTest {
             List<String> skus = List.of("NOT-EXIST");
             given(itemRepository.findAllBySkuIn(skus)).willReturn(List.of());
 
-            assertThat(itemInternalService.getItemsBySkus(skus)).isEmpty();
+            assertThat(internalItemService.getItemsBySkus(skus)).isEmpty();
         }
 
         @Test
@@ -111,7 +111,7 @@ class ItemInternalServiceTest {
             given(itemRepository.findAllBySkuIn(skus))
                     .willReturn(List.of(createItem("ENG-OIL-5W30-1L", false)));
 
-            List<ItemLookupResponse> result = itemInternalService.getItemsBySkus(skus);
+            List<ItemLookupResponse> result = internalItemService.getItemsBySkus(skus);
 
             assertThat(result).singleElement()
                     .extracting(ItemLookupResponse::active)
