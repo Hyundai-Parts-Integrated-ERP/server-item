@@ -1,13 +1,14 @@
 package org.allright.serveritem.item.dto;
 
 import jakarta.validation.constraints.*;
+import org.allright.serveritem.item.domain.ItemCategory;
 
 public record ItemCreateRequest(
         @NotBlank @Size(max = 50)
         @Pattern(regexp = "^[A-Z0-9]+(-[A-Z0-9]+)*$", message = "SKU는 대문자·숫자·하이픈 조합이어야 합니다.")
         String sku,
         @NotBlank @Size(max = 100) String name,
-        @NotBlank @Size(max = 50) String category,
+        @NotNull ItemCategory category,
         @NotBlank @Size(max = 10) String unit,
         @NotNull @Positive Integer unitPrice,
         @NotNull @PositiveOrZero Integer safetyStock,

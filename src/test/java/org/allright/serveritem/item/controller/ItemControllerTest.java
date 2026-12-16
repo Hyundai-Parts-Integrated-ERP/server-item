@@ -1,5 +1,6 @@
 package org.allright.serveritem.item.controller;
 
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
@@ -14,6 +15,8 @@ import org.allright.serveritem.item.service.ItemService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -61,7 +64,7 @@ class ItemControllerTest {
         return ItemResponse.builder()
                 .sku("ENG-OIL-5W30-1L")
                 .name("엔진오일 5W-30 1L")
-                .category("엔진/오일")
+                .category(ItemCategory.ENGINE_OIL)
                 .unit("EA")
                 .unitPrice(8500)
                 .safetyStock(50)
@@ -80,12 +83,12 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: 파라미터가 없으면 page=0, size=20, sku 오름차순이 적용된다")
         void 기본_페이지어블() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             Pageable pageable = pageableCaptor.getValue();
             assertThat(pageable.getPageNumber()).isZero();
             assertThat(pageable.getPageSize()).isEqualTo(20);
@@ -95,7 +98,7 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: page, size, sort 파라미터가 Pageable로 바인딩된다")
         void 커스텀_페이저블() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL)
                             .param("page", "2")
@@ -103,7 +106,7 @@ class ItemControllerTest {
                             .param("sort", "unitPrice,desc"))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             Pageable pageable = pageableCaptor.getValue();
             assertThat(pageable.getPageNumber()).isEqualTo(2);
             assertThat(pageable.getPageSize()).isEqualTo(10);
@@ -113,12 +116,12 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: size가 최대값을 넘으면 최대값으로 제한된다")
         void pageSize_최대값_제한() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL).param("size", "10000"))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
         }
 
@@ -127,7 +130,7 @@ class ItemControllerTest {
         void 반환_형태() throws Exception {
             ItemResponse item = createItemResponse();
 
-            given(itemService.getItems(any()))
+            given(itemService.getItems(any(), any()))
                     .willReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
 
             mockMvc.perform(get(ITEMS_URL))
@@ -192,15 +195,16 @@ class ItemControllerTest {
                 """.formatted(active, version);
         }
 
-        @Test
-        @DisplayName("성공: HQ_STAFF가 활성 상태를 변경한다. - 200")
-        void 활성_상태_변경() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 활성 상태를 변경한다. - 200")
+        void 활성_상태_변경(String role) throws Exception {
             given(itemService.changeItemActive(eq(EMPLOYEE_NUMBER), eq(SKU), any()))
                     .willReturn(createItemResponse());
 
             mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
                             .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
-                            .header(AuthHeaders.ROLE, "HQ_STAFF")
+                            .header(AuthHeaders.ROLE, role)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(false, 3L)))
                     .andExpect(status().isOk())
@@ -212,12 +216,13 @@ class ItemControllerTest {
             assertThat(captor.getValue().version()).isEqualTo(3L);
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
         @DisplayName("실패: 지점 사용자 - 403, FORBIDDEN")
-        void 지점_사용자() throws Exception {
+        void 지점_사용자(String role) throws Exception {
             mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
                             .header(AuthHeaders.EMPLOYEE_NUMBER, "BR001")
-                            .header(AuthHeaders.ROLE, "BRANCH_STAFF")
+                            .header(AuthHeaders.ROLE, role)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(false, 3L)))
                     .andExpect(status().isForbidden())
@@ -297,12 +302,13 @@ class ItemControllerTest {
                     .content(body));
         }
 
-        @Test
-        @DisplayName("성공: 본사 직원이 등록하면 201과 등록된 부품을 반환한다")
-        void 등록_성공() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 등록하면 201과 등록된 부품을 반환한다")
+        void 등록_성공(String role) throws Exception {
             given(itemService.createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class))).willReturn(createItemResponse());
 
-            postItem("HQ_STAFF", VALID_BODY)
+            postItem(role, VALID_BODY)
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.sku").value("ENG-OIL-5W30-1L"))
                     .andExpect(jsonPath("$.active").value(true));
@@ -310,10 +316,11 @@ class ItemControllerTest {
             verify(itemService).createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class));
         }
 
-        @Test
-        @DisplayName("실패: 지점 직원이 등록하면 403, FORBIDDEN")
-        void 지점_권한_없음() throws Exception {
-            postItem("BRANCH_STAFF", VALID_BODY)
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
+        @DisplayName("실패: 지점 사용자가 등록하면 403, FORBIDDEN")
+        void 지점_권한_없음(String role) throws Exception {
+            postItem(role, VALID_BODY)
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
@@ -409,23 +416,25 @@ class ItemControllerTest {
                     .content(body));
         }
 
-        @Test
-        @DisplayName("성공: 본사 직원이 수정하면 200과 수정된 부품을 반환한다")
-        void 수정_성공() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 수정하면 200과 수정된 부품을 반환한다")
+        void 수정_성공(String role) throws Exception {
             given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
                     .willReturn(createItemResponse());
 
-            patchItem("HQ_STAFF", VALID_BODY)
+            patchItem(role, VALID_BODY)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sku").value(SKU));
 
             verify(itemService).updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class));
         }
 
-        @Test
-        @DisplayName("실패: 지점 직원이 수정하면 403, FORBIDDEN")
-        void 지점_권한_없음() throws Exception {
-            patchItem("BRANCH_STAFF", VALID_BODY)
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
+        @DisplayName("실패: 지점 사용자가 수정하면 403, FORBIDDEN")
+        void 지점_권한_없음(String role) throws Exception {
+            patchItem(role, VALID_BODY)
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
