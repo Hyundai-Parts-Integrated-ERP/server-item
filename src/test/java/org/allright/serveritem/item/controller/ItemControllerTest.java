@@ -1,5 +1,6 @@
 package org.allright.serveritem.item.controller;
 
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
@@ -61,7 +62,7 @@ class ItemControllerTest {
         return ItemResponse.builder()
                 .sku("ENG-OIL-5W30-1L")
                 .name("엔진오일 5W-30 1L")
-                .category("엔진/오일")
+                .category(ItemCategory.ENGINE_OIL)
                 .unit("EA")
                 .unitPrice(8500)
                 .safetyStock(50)
@@ -80,12 +81,12 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: 파라미터가 없으면 page=0, size=20, sku 오름차순이 적용된다")
         void 기본_페이지어블() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             Pageable pageable = pageableCaptor.getValue();
             assertThat(pageable.getPageNumber()).isZero();
             assertThat(pageable.getPageSize()).isEqualTo(20);
@@ -95,7 +96,7 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: page, size, sort 파라미터가 Pageable로 바인딩된다")
         void 커스텀_페이저블() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL)
                             .param("page", "2")
@@ -103,7 +104,7 @@ class ItemControllerTest {
                             .param("sort", "unitPrice,desc"))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             Pageable pageable = pageableCaptor.getValue();
             assertThat(pageable.getPageNumber()).isEqualTo(2);
             assertThat(pageable.getPageSize()).isEqualTo(10);
@@ -113,12 +114,12 @@ class ItemControllerTest {
         @Test
         @DisplayName("성공: size가 최대값을 넘으면 최대값으로 제한된다")
         void pageSize_최대값_제한() throws Exception {
-            given(itemService.getItems(any())).willReturn(emptyResponse());
+            given(itemService.getItems(any(), any())).willReturn(emptyResponse());
 
             mockMvc.perform(get(ITEMS_URL).param("size", "10000"))
                     .andExpect(status().isOk());
 
-            verify(itemService).getItems(pageableCaptor.capture());
+            verify(itemService).getItems(any(), pageableCaptor.capture());
             assertThat(pageableCaptor.getValue().getPageSize()).isEqualTo(100);
         }
 
@@ -127,7 +128,7 @@ class ItemControllerTest {
         void 반환_형태() throws Exception {
             ItemResponse item = createItemResponse();
 
-            given(itemService.getItems(any()))
+            given(itemService.getItems(any(), any()))
                     .willReturn(new PageResponse<>(List.of(item), 0, 20, 1, 1));
 
             mockMvc.perform(get(ITEMS_URL))

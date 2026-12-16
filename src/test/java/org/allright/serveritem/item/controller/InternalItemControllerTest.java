@@ -1,5 +1,6 @@
 package org.allright.serveritem.item.controller;
 
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.global.auth.AuthHeaders;
 import org.allright.serveritem.item.dto.ItemLookupResponse;
 import org.allright.serveritem.item.service.InternalItemService;
@@ -49,7 +50,7 @@ class InternalItemControllerTest {
                 .sku(sku)
                 .name("엔진오일 5W-30 1L")
                 .unit("EA")
-                .category("엔진/오일")
+                .category(ItemCategory.ENGINE_OIL)
                 .unitPrice(8500)
                 .safetyStock(50)
                 .active(active)

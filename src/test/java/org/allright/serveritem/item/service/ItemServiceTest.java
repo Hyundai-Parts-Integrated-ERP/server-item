@@ -1,5 +1,9 @@
 package org.allright.serveritem.item.service;
 
+import org.springframework.data.jpa.domain.Specification;
+import org.mockito.ArgumentMatchers;
+import org.allright.serveritem.item.dto.ItemSearchRequest;
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
@@ -60,7 +64,7 @@ class ItemServiceTest {
         return Item.builder()
                 .sku(sku)
                 .name("엔진오일 5W-30 1L")
-                .category("엔진/오일")
+                .category(ItemCategory.ENGINE_OIL)
                 .unit("EA")
                 .unitPrice(8500)
                 .safetyStock(50)
@@ -75,6 +79,13 @@ class ItemServiceTest {
     @DisplayName("getItems")
     class GetItems {
 
+        private static final ItemSearchRequest NO_FILTER = new ItemSearchRequest(null, null, null);
+
+        // findAll(Specification, Pageable)과 findAll(Example, Pageable)이 겹치지 않도록 타입을 지정한다.
+        private static Specification<Item> anySpec() {
+            return ArgumentMatchers.any();
+        }
+
         @Test
         @DisplayName("성공: Page 정보와 아이템 필드를 PageResponse로 변환한다.")
         void 페이지_변환() {
@@ -82,9 +93,9 @@ class ItemServiceTest {
             Page<Item> page = new PageImpl<>(List.of(
                     createItem("ENG-OIL-5W30-1L")), pageable, 42);
 
-            given(itemRepository.findAll(pageable)).willReturn(page);
+            given(itemRepository.findAll(anySpec(), any(Pageable.class))).willReturn(page);
 
-            PageResponse<ItemResponse> result = itemService.getItems(pageable);
+            PageResponse<ItemResponse> result = itemService.getItems(NO_FILTER, pageable);
 
             assertThat(result.page()).isEqualTo(1);
             assertThat(result.size()).isEqualTo(20);
@@ -101,9 +112,9 @@ class ItemServiceTest {
         @DisplayName("성공: 데이터가 없으면 빈 content을 반환한다.")
         void 빈_페이지() {
             Pageable pageable = PageRequest.of(0, 20);
-            given(itemRepository.findAll(pageable)).willReturn(Page.empty(pageable));
+            given(itemRepository.findAll(anySpec(), any(Pageable.class))).willReturn(Page.empty(pageable));
 
-            PageResponse<ItemResponse> result = itemService.getItems(pageable);
+            PageResponse<ItemResponse> result = itemService.getItems(NO_FILTER, pageable);
 
             assertThat(result.content()).isEmpty();
             assertThat(result.totalElements()).isZero();
@@ -229,7 +240,7 @@ class ItemServiceTest {
 
         private ItemCreateRequest createRequest(String barcode) {
             return new ItemCreateRequest(
-                    SKU, "엔진오일 5W-30 1L", "엔진/오일", "EA",
+                    SKU, "엔진오일 5W-30 1L", ItemCategory.ENGINE_OIL, "EA",
                     8500, 50, barcode, "합성 엔진오일");
         }
 
@@ -250,7 +261,7 @@ class ItemServiceTest {
             Item saved = captureSavedItem();
             assertThat(saved.getSku()).isEqualTo(SKU);
             assertThat(saved.getName()).isEqualTo("엔진오일 5W-30 1L");
-            assertThat(saved.getCategory()).isEqualTo("엔진/오일");
+            assertThat(saved.getCategory()).isEqualTo(ItemCategory.ENGINE_OIL);
             assertThat(saved.getUnit()).isEqualTo("EA");
             assertThat(saved.getUnitPrice()).isEqualTo(8500);
             assertThat(saved.getSafetyStock()).isEqualTo(50);
@@ -371,7 +382,7 @@ class ItemServiceTest {
 
         private ItemUpdateRequest updateRequest(String barcode, Long version) {
             return new ItemUpdateRequest(
-                    "엔진오일 5W-30 1L (합성)", "엔진/오일 합성", 9000, 60,
+                    "엔진오일 5W-30 1L (합성)", ItemCategory.ENGINE_FILTER, 9000, 60,
                     "합성 엔진오일", barcode, version);
         }
 
@@ -386,7 +397,7 @@ class ItemServiceTest {
                     EMPLOYEE_NUMBER, SKU, updateRequest("8809999999999", 3L));
 
             assertThat(item.getName()).isEqualTo("엔진오일 5W-30 1L (합성)");
-            assertThat(item.getCategory()).isEqualTo("엔진/오일 합성");
+            assertThat(item.getCategory()).isEqualTo(ItemCategory.ENGINE_FILTER);
             assertThat(item.getUnitPrice()).isEqualTo(9000);
             assertThat(item.getSafetyStock()).isEqualTo(60);
             assertThat(item.getDescription()).isEqualTo("합성 엔진오일");
@@ -519,7 +530,7 @@ class ItemServiceTest {
             return Item.builder()
                     .sku(sku)
                     .name("엔진오일 5W-30 1L")
-                    .category("엔진/오일")
+                    .category(ItemCategory.ENGINE_OIL)
                     .unit("EA")
                     .unitPrice(8500)
                     .safetyStock(50)
