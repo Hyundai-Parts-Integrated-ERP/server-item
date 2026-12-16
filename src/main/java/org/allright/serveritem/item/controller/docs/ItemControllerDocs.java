@@ -138,7 +138,7 @@ public interface ItemControllerDocs {
     @Operation(summary = "부품 활성 상태 변경",
             description = """
                 부품의 활성 여부를 변경함 (본사 직원 전용)
-                - `HQ_MANAGER`, `HQ_STAFF`만 호출할 수 있음
+                - `HQ_MANAGER`, `HQ_STAFF`, `ADMIN`만 호출할 수 있음
                 - 요청의 `active` 값으로 상태를 지정하며, 이미 같은 상태면 변경 없이 현재 정보를 반환함 (version 증가 없음)
                 - `version`은 조회 시 받은 값을 그대로 보내야 하며, 그 사이 다른 사용자가 수정했다면 409를 반환함
                 - 변경 성공 시 응답의 `version`은 1 증가한 값이므로, 다음 수정 요청에는 응답의 `version`을 사용해야 함
@@ -172,7 +172,7 @@ public interface ItemControllerDocs {
 
             @ApiResponse(
                     responseCode = "403",
-                    description = "- `FORBIDDEN`: 본사 직원(`HQ_MANAGER`, `HQ_STAFF`)이 아닌 경우",
+                    description = "- `FORBIDDEN`: 본사 직원(`HQ_MANAGER`, `HQ_STAFF`) 또는 `ADMIN`이 아닌 경우",
                     content = @Content(
                             mediaType = JSON,
                             schema = @Schema(implementation = ErrorResponse.class),

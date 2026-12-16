@@ -15,6 +15,8 @@ import org.allright.serveritem.item.service.ItemService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -193,15 +195,16 @@ class ItemControllerTest {
                 """.formatted(active, version);
         }
 
-        @Test
-        @DisplayName("성공: HQ_STAFF가 활성 상태를 변경한다. - 200")
-        void 활성_상태_변경() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 활성 상태를 변경한다. - 200")
+        void 활성_상태_변경(String role) throws Exception {
             given(itemService.changeItemActive(eq(EMPLOYEE_NUMBER), eq(SKU), any()))
                     .willReturn(createItemResponse());
 
             mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
                             .header(AuthHeaders.EMPLOYEE_NUMBER, EMPLOYEE_NUMBER)
-                            .header(AuthHeaders.ROLE, "HQ_STAFF")
+                            .header(AuthHeaders.ROLE, role)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(false, 3L)))
                     .andExpect(status().isOk())
@@ -213,12 +216,13 @@ class ItemControllerTest {
             assertThat(captor.getValue().version()).isEqualTo(3L);
         }
 
-        @Test
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
         @DisplayName("실패: 지점 사용자 - 403, FORBIDDEN")
-        void 지점_사용자() throws Exception {
+        void 지점_사용자(String role) throws Exception {
             mockMvc.perform(patch(ITEMS_URL + "/{sku}/active", SKU)
                             .header(AuthHeaders.EMPLOYEE_NUMBER, "BR001")
-                            .header(AuthHeaders.ROLE, "BRANCH_STAFF")
+                            .header(AuthHeaders.ROLE, role)
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(body(false, 3L)))
                     .andExpect(status().isForbidden())
@@ -298,12 +302,13 @@ class ItemControllerTest {
                     .content(body));
         }
 
-        @Test
-        @DisplayName("성공: 본사 직원이 등록하면 201과 등록된 부품을 반환한다")
-        void 등록_성공() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 등록하면 201과 등록된 부품을 반환한다")
+        void 등록_성공(String role) throws Exception {
             given(itemService.createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class))).willReturn(createItemResponse());
 
-            postItem("HQ_STAFF", VALID_BODY)
+            postItem(role, VALID_BODY)
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.sku").value("ENG-OIL-5W30-1L"))
                     .andExpect(jsonPath("$.active").value(true));
@@ -311,10 +316,11 @@ class ItemControllerTest {
             verify(itemService).createItem(eq(EMPLOYEE_NUMBER), any(ItemCreateRequest.class));
         }
 
-        @Test
-        @DisplayName("실패: 지점 직원이 등록하면 403, FORBIDDEN")
-        void 지점_권한_없음() throws Exception {
-            postItem("BRANCH_STAFF", VALID_BODY)
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
+        @DisplayName("실패: 지점 사용자가 등록하면 403, FORBIDDEN")
+        void 지점_권한_없음(String role) throws Exception {
+            postItem(role, VALID_BODY)
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
@@ -410,23 +416,25 @@ class ItemControllerTest {
                     .content(body));
         }
 
-        @Test
-        @DisplayName("성공: 본사 직원이 수정하면 200과 수정된 부품을 반환한다")
-        void 수정_성공() throws Exception {
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"HQ_MANAGER", "HQ_STAFF", "ADMIN"})
+        @DisplayName("성공: 본사 직원 또는 ADMIN이 수정하면 200과 수정된 부품을 반환한다")
+        void 수정_성공(String role) throws Exception {
             given(itemService.updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class)))
                     .willReturn(createItemResponse());
 
-            patchItem("HQ_STAFF", VALID_BODY)
+            patchItem(role, VALID_BODY)
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.sku").value(SKU));
 
             verify(itemService).updateItem(eq(EMPLOYEE_NUMBER), eq(SKU), any(ItemUpdateRequest.class));
         }
 
-        @Test
-        @DisplayName("실패: 지점 직원이 수정하면 403, FORBIDDEN")
-        void 지점_권한_없음() throws Exception {
-            patchItem("BRANCH_STAFF", VALID_BODY)
+        @ParameterizedTest(name = "{0}")
+        @ValueSource(strings = {"BRANCH_MANAGER", "BRANCH_STAFF"})
+        @DisplayName("실패: 지점 사용자가 수정하면 403, FORBIDDEN")
+        void 지점_권한_없음(String role) throws Exception {
+            patchItem(role, VALID_BODY)
                     .andExpect(status().isForbidden())
                     .andExpect(jsonPath("$.code").value("FORBIDDEN"));
 
