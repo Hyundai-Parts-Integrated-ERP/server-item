@@ -7,16 +7,17 @@ import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.item.controller.docs.ItemControllerDocs;
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.item.domain.Role;
-import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
-import org.allright.serveritem.item.dto.ItemCreateRequest;
-import org.allright.serveritem.item.dto.ItemResponse;
-import org.allright.serveritem.item.dto.ItemUpdateRequest;
+import org.allright.serveritem.item.dto.*;
 import org.allright.serveritem.item.service.ItemService;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+import java.util.Set;
 
 
 @RestController
@@ -30,9 +31,10 @@ public class ItemController implements ItemControllerDocs {
     @Override
     @GetMapping
     public PageResponse<ItemResponse> getItems(
+            @ModelAttribute ItemSearchRequest searchRequest,
             @PageableDefault(size = 20, sort = "sku") Pageable pageable
     ) {
-        return itemService.getItems(pageable);
+        return itemService.getItems(searchRequest, pageable);
     }
 
     @Override

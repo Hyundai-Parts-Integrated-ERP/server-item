@@ -9,15 +9,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.ErrorResponse;
-import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
-import org.allright.serveritem.item.dto.ItemCreateRequest;
-import org.allright.serveritem.item.dto.ItemResponse;
-import org.allright.serveritem.item.dto.ItemUpdateRequest;
+import org.allright.serveritem.item.domain.ItemCategory;
+import org.allright.serveritem.item.dto.*;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+
+import java.util.List;
 
 
 @Tag(name = "Item", description = "부품 마스터 조회 · 관리")
@@ -27,12 +28,21 @@ public interface ItemControllerDocs {
 
     @Operation(summary = "부품 목록 조회",
             description = """
-                    부품 마스터 목록을 페이지 단위로 조회함
+                    부품 마스터 목록을 검색·필터 조건과 함께 페이지 단위로 조회함
+
+                    **검색·필터** (모두 선택값이며, 함께 보내면 AND로 적용됨)
+                    - `keyword`: SKU 또는 부품명 부분 일치, 대소문자 무시 (최대 50자)
+                    - `category`: 분류 정확 일치. `GET /items/categories`의 값(예: `제동`)을 그대로 보냄
+                      - 분류 목록에 없는 값이면 빈 목록을 반환함
+                    - `active`: `true`면 활성 부품만, `false`면 비활성 부품만. 생략하면 전체
+
+                    **페이지·정렬**
                     - `page`: 0부터 시작 (기본 0)
                     - `size`: 페이지당 개수 (기본 20, 최대 100이며 초과 시 100으로 제한됨)
                     - `sort`: `필드명,asc|desc` 형식이며 여러 번 지정 가능 (기본 `sku,asc`)
-                      - 정렬 가능 필드: `sku`, `name`, `category`, `unitPrice`, `safetyStock`, `active`, `createdAt`, `updatedAt`
-                    - 비활성(`active=false`) 부품도 함께 조회됨
+                      - 정렬 가능 필드: `sku`, `name`, `category`, `unit`, `unitPrice`, `safetyStock`, `active`, `createdAt`, `updatedAt`
+                      - 정렬 값이 같으면 등록 순서로 고정되어 페이지 사이에 행이 겹치거나 빠지지 않음
+
                     - 액세스 토큰 검증은 Gateway에서 처리함
                     """)
     @ApiResponses({
@@ -65,9 +75,35 @@ public interface ItemControllerDocs {
                                         "totalElements": 1,
                                         "totalPages": 1
                                     }
-                                    """)))
+                                    """))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = """
+                        - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
+                          - `keyword`가 50자를 넘는 경우
+                          - `sort`에 정렬 가능 필드가 아닌 값을 보낸 경우
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                                {
+                                    "code": "VALIDATION_ERROR",
+                                    "message": "입력값을 확인해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                    "errors": [
+                                        { "field": "sort", "reason": "정렬할 수 없는 항목입니다: barcode" }
+                                    ]
+                                }
+                                """)))
     })
-    PageResponse<ItemResponse> getItems(@ParameterObject Pageable pageable);
+    PageResponse<ItemResponse> getItems(
+            @Valid @ParameterObject
+            ItemSearchRequest searchRequest,
+
+            @ParameterObject Pageable pageable
+    );
 
     @Operation(summary = "부품 상세 조회",
             description = """
