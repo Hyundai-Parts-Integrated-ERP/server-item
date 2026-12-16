@@ -2,13 +2,14 @@ package org.allright.serveritem.item.dto;
 
 import lombok.Builder;
 import org.allright.serveritem.item.domain.Item;
+import org.allright.serveritem.item.domain.ItemCategory;
 
 @Builder
 public record ItemLookupResponse(
         String sku,
         String name,
         String unit,
-        String category,
+        ItemCategory category,
         int unitPrice,
         int safetyStock,
         boolean active

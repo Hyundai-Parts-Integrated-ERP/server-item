@@ -104,7 +104,7 @@ public class ItemService {
         Item item = Item.builder()
                 .sku(req.sku())
                 .name(req.name().trim())
-                .category(req.category().trim())
+                .category(req.category())
                 .unit(req.unit().trim())
                 .unitPrice(req.unitPrice())
                 .safetyStock(req.safetyStock())
@@ -151,7 +151,7 @@ public class ItemService {
             throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
         }
 
-        item.update(req.name().trim(), req.category().trim(), req.unitPrice(), req.safetyStock(),
+        item.update(req.name().trim(), req.category(), req.unitPrice(), req.safetyStock(),
                 trimToNull(req.description()), barcode, OffsetDateTime.now(clock));
 
         try {

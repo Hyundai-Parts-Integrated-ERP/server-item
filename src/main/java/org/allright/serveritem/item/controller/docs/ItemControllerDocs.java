@@ -192,6 +192,7 @@ public interface ItemControllerDocs {
                 - SKU는 시스템 내 유일하며, 등록 후에는 변경할 수 없음 (잘못 등록한 경우 비활성화 후 재등록)
                 - SKU는 대문자·숫자·하이픈 조합만 허용 (예: `ENG-OIL-5W30-1L`)
                 - 규격이 다르면 다른 SKU로 등록해야 함 (예: 1L와 4L는 별도 SKU)
+                - `category`는 `GET /items/categories`의 값 중 하나여야 함 (예: `엔진/오일`)
                 - 바코드는 선택이며, 입력한 경우 시스템 내 유일해야 함 (빈 문자열·공백은 미입력으로 처리)
                 - 등록된 부품은 활성(`active=true`) 상태로 생성됨
                 - 액세스 토큰 검증은 Gateway에서 처리하며, 사번·역할은 Gateway가 헤더로 전달함
@@ -241,7 +242,8 @@ public interface ItemControllerDocs {
                     responseCode = "400",
                     description = """
                         - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
-                          - `sku`, `name`, `category`, `unit` 누락·공백, 길이 초과
+                          - `sku`, `name`, `unit` 누락·공백, 길이 초과
+                          - `category` 누락, 또는 분류 목록에 없는 값 (이 경우 JSON 형식 오류와 같이 `errors` 없이 응답함)
                           - `sku` 형식 오류 (대문자·숫자·하이픈 외 문자 포함)
                           - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
                           - JSON 형식 오류
@@ -314,6 +316,7 @@ public interface ItemControllerDocs {
                 - `HQ_MANAGER`, `HQ_STAFF`, `ADMIN`만 호출할 수 있음
                 - 요청한 값으로 전체를 교체함 (설명·바코드를 비우거나 공백으로 보내면 삭제됨)
                 - SKU·단위·등록일시는 수정할 수 없음 (단위가 다르면 새 SKU로 등록)
+                - `category`는 `GET /items/categories`의 값 중 하나여야 함 (예: `엔진/오일`)
                 - 활성 여부는 `PATCH /items/{sku}/active`로 변경함
                 - 바코드는 다른 부품과 중복될 수 없음 (자기 자신의 기존 바코드는 그대로 유지 가능)
                 - `version`은 조회 시 받은 값을 그대로 보내야 하며, 그 사이 다른 사용자가 수정했다면 409를 반환함
@@ -365,7 +368,8 @@ public interface ItemControllerDocs {
                     responseCode = "400",
                     description = """
                         - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
-                          - `name`, `category` 누락·공백, 길이 초과
+                          - `name` 누락·공백, 길이 초과
+                          - `category` 누락, 또는 분류 목록에 없는 값 (이 경우 JSON 형식 오류와 같이 `errors` 없이 응답함)
                           - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
                           - `version` 누락
                           - JSON 형식 오류

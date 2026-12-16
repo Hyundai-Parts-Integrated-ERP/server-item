@@ -4,6 +4,7 @@ import com.opencsv.CSVReader;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.allright.serveritem.item.domain.Item;
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.item.repository.ItemRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.io.Resource;
@@ -48,7 +49,7 @@ public class ItemSeedRunner implements CommandLineRunner {
 
                 String sku = row[0];
                 String name = row[1];
-                String category = row[2];
+                ItemCategory category = ItemCategory.from(row[2]);
                 String unit = row[3];
                 int safetyStock = Integer.parseInt(row[4]);
                 int unitPrice = Integer.parseInt(row[5]);
