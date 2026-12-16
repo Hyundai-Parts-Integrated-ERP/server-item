@@ -1,5 +1,6 @@
 package org.allright.serveritem.item.service;
 
+import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.item.domain.Item;
 import org.allright.serveritem.item.dto.ItemLookupResponse;
 import org.allright.serveritem.item.repository.ItemRepository;
@@ -36,7 +37,7 @@ class InternalItemServiceTest {
         return Item.builder()
                 .sku(sku)
                 .name("엔진오일 5W-30 1L")
-                .category("엔진/오일")
+                .category(ItemCategory.ENGINE_OIL)
                 .unit("EA")
                 .unitPrice(8500)
                 .safetyStock(50)
@@ -76,7 +77,7 @@ class InternalItemServiceTest {
             assertThat(response.sku()).isEqualTo("ENG-OIL-5W30-1L");
             assertThat(response.name()).isEqualTo("엔진오일 5W-30 1L");
             assertThat(response.unit()).isEqualTo("EA");
-            assertThat(response.category()).isEqualTo("엔진/오일");
+            assertThat(response.category()).isEqualTo(ItemCategory.ENGINE_OIL);
             assertThat(response.unitPrice()).isEqualTo(8500);
             assertThat(response.safetyStock()).isEqualTo(50);
             assertThat(response.active()).isTrue();

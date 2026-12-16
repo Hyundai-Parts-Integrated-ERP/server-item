@@ -28,7 +28,7 @@ public class Item {
     private String name;
 
     @Column(nullable = false, length = 50)
-    private String category;
+    private ItemCategory category;
 
     @Column(nullable = false, length = 10)
     private String unit;
@@ -58,7 +58,7 @@ public class Item {
 
     @Builder
     private Item(
-            String sku, String name, String category, String unit, int unitPrice,
+            String sku, String name, ItemCategory category, String unit, int unitPrice,
             int safetyStock, boolean active, String description, String barcode,
             OffsetDateTime at
     ) {
@@ -80,7 +80,7 @@ public class Item {
         this.updatedAt = at;
     }
 
-    public void update(String name, String category, int unitPrice, int safetyStock,
+    public void update(String name, ItemCategory category, int unitPrice, int safetyStock,
                        String description, String barcode, OffsetDateTime at) {
         this.name = name;
         this.category = category;

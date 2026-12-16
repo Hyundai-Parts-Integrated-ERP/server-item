@@ -2,12 +2,14 @@ package org.allright.serveritem.item.repository;
 
 import org.allright.serveritem.item.domain.Item;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
-public interface ItemRepository extends JpaRepository<Item, Long> {
+public interface ItemRepository extends JpaRepository<Item, Long>,
+        JpaSpecificationExecutor<Item> {
     Optional<Item> findBySku(String sku);
     Optional<Item> findByBarcode(String barcode);
 

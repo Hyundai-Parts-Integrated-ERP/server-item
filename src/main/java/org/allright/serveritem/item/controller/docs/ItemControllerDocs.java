@@ -9,15 +9,16 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import jakarta.validation.Valid;
 import org.allright.serveritem.global.dto.PageResponse;
 import org.allright.serveritem.global.exception.ErrorResponse;
-import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
-import org.allright.serveritem.item.dto.ItemCreateRequest;
-import org.allright.serveritem.item.dto.ItemResponse;
-import org.allright.serveritem.item.dto.ItemUpdateRequest;
+import org.allright.serveritem.item.domain.ItemCategory;
+import org.allright.serveritem.item.dto.*;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.MediaType;
+
+import java.util.List;
 
 
 @Tag(name = "Item", description = "부품 마스터 조회 · 관리")
@@ -27,12 +28,21 @@ public interface ItemControllerDocs {
 
     @Operation(summary = "부품 목록 조회",
             description = """
-                    부품 마스터 목록을 페이지 단위로 조회함
+                    부품 마스터 목록을 검색·필터 조건과 함께 페이지 단위로 조회함
+
+                    **검색·필터** (모두 선택값이며, 함께 보내면 AND로 적용됨)
+                    - `keyword`: SKU 또는 부품명 부분 일치, 대소문자 무시 (최대 50자)
+                    - `category`: 분류 정확 일치. `GET /items/categories`의 값(예: `제동`)을 그대로 보냄
+                      - 분류 목록에 없는 값이면 빈 목록을 반환함
+                    - `active`: `true`면 활성 부품만, `false`면 비활성 부품만. 생략하면 전체
+
+                    **페이지·정렬**
                     - `page`: 0부터 시작 (기본 0)
                     - `size`: 페이지당 개수 (기본 20, 최대 100이며 초과 시 100으로 제한됨)
                     - `sort`: `필드명,asc|desc` 형식이며 여러 번 지정 가능 (기본 `sku,asc`)
-                      - 정렬 가능 필드: `sku`, `name`, `category`, `unitPrice`, `safetyStock`, `active`, `createdAt`, `updatedAt`
-                    - 비활성(`active=false`) 부품도 함께 조회됨
+                      - 정렬 가능 필드: `sku`, `name`, `category`, `unit`, `unitPrice`, `safetyStock`, `active`, `createdAt`, `updatedAt`
+                      - 정렬 값이 같으면 등록 순서로 고정되어 페이지 사이에 행이 겹치거나 빠지지 않음
+
                     - 액세스 토큰 검증은 Gateway에서 처리함
                     """)
     @ApiResponses({
@@ -65,9 +75,35 @@ public interface ItemControllerDocs {
                                         "totalElements": 1,
                                         "totalPages": 1
                                     }
-                                    """)))
+                                    """))),
+
+            @ApiResponse(
+                    responseCode = "400",
+                    description = """
+                        - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
+                          - `keyword`가 50자를 넘는 경우
+                          - `sort`에 정렬 가능 필드가 아닌 값을 보낸 경우
+                        """,
+                    content = @Content(
+                            mediaType = JSON,
+                            schema = @Schema(implementation = ErrorResponse.class),
+                            examples = @ExampleObject(name = "VALIDATION_ERROR", value = """
+                                {
+                                    "code": "VALIDATION_ERROR",
+                                    "message": "입력값을 확인해 주세요.",
+                                    "traceId": "3f2c8a1e-7b4d-4e9a-9c21-5d6f0b8e1a47",
+                                    "errors": [
+                                        { "field": "sort", "reason": "정렬할 수 없는 항목입니다: barcode" }
+                                    ]
+                                }
+                                """)))
     })
-    PageResponse<ItemResponse> getItems(@ParameterObject Pageable pageable);
+    PageResponse<ItemResponse> getItems(
+            @Valid @ParameterObject
+            ItemSearchRequest searchRequest,
+
+            @ParameterObject Pageable pageable
+    );
 
     @Operation(summary = "부품 상세 조회",
             description = """
@@ -192,6 +228,7 @@ public interface ItemControllerDocs {
                 - SKU는 시스템 내 유일하며, 등록 후에는 변경할 수 없음 (잘못 등록한 경우 비활성화 후 재등록)
                 - SKU는 대문자·숫자·하이픈 조합만 허용 (예: `ENG-OIL-5W30-1L`)
                 - 규격이 다르면 다른 SKU로 등록해야 함 (예: 1L와 4L는 별도 SKU)
+                - `category`는 `GET /items/categories`의 값 중 하나여야 함 (예: `엔진/오일`)
                 - 바코드는 선택이며, 입력한 경우 시스템 내 유일해야 함 (빈 문자열·공백은 미입력으로 처리)
                 - 등록된 부품은 활성(`active=true`) 상태로 생성됨
                 - 액세스 토큰 검증은 Gateway에서 처리하며, 사번·역할은 Gateway가 헤더로 전달함
@@ -241,7 +278,8 @@ public interface ItemControllerDocs {
                     responseCode = "400",
                     description = """
                         - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
-                          - `sku`, `name`, `category`, `unit` 누락·공백, 길이 초과
+                          - `sku`, `name`, `unit` 누락·공백, 길이 초과
+                          - `category` 누락, 또는 분류 목록에 없는 값 (이 경우 JSON 형식 오류와 같이 `errors` 없이 응답함)
                           - `sku` 형식 오류 (대문자·숫자·하이픈 외 문자 포함)
                           - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
                           - JSON 형식 오류
@@ -314,6 +352,7 @@ public interface ItemControllerDocs {
                 - `HQ_MANAGER`, `HQ_STAFF`, `ADMIN`만 호출할 수 있음
                 - 요청한 값으로 전체를 교체함 (설명·바코드를 비우거나 공백으로 보내면 삭제됨)
                 - SKU·단위·등록일시는 수정할 수 없음 (단위가 다르면 새 SKU로 등록)
+                - `category`는 `GET /items/categories`의 값 중 하나여야 함 (예: `엔진/오일`)
                 - 활성 여부는 `PATCH /items/{sku}/active`로 변경함
                 - 바코드는 다른 부품과 중복될 수 없음 (자기 자신의 기존 바코드는 그대로 유지 가능)
                 - `version`은 조회 시 받은 값을 그대로 보내야 하며, 그 사이 다른 사용자가 수정했다면 409를 반환함
@@ -365,7 +404,8 @@ public interface ItemControllerDocs {
                     responseCode = "400",
                     description = """
                         - `VALIDATION_ERROR`: 입력값이 올바르지 않은 경우
-                          - `name`, `category` 누락·공백, 길이 초과
+                          - `name` 누락·공백, 길이 초과
+                          - `category` 누락, 또는 분류 목록에 없는 값 (이 경우 JSON 형식 오류와 같이 `errors` 없이 응답함)
                           - `unitPrice` 누락 또는 1 미만, `safetyStock` 누락 또는 음수
                           - `version` 누락
                           - JSON 형식 오류
@@ -500,4 +540,23 @@ public interface ItemControllerDocs {
             @Parameter(in = ParameterIn.QUERY, required = true,
                     description = "스캔·입력 값 (바코드 또는 SKU)", example = "8801234567890")
             String code);
+
+    @Operation(summary = "부품 분류 목록 조회",
+            description = """
+                부품 등록·수정과 목록 필터에서 사용할 수 있는 분류를 조회함
+                - 고객사 분류 체계 8종이며, 정해진 순서로 반환함
+                - 반환된 값을 부품 등록·수정의 `category`, 목록 조회의 `category` 파라미터에 그대로 사용함
+                - 액세스 토큰 검증은 Gateway에서 처리함
+                """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "조회 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            examples = @ExampleObject(name = "분류 목록", value = """
+                                ["엔진/오일", "엔진/필터", "점화", "제동", "현가·조향", "동력전달", "전장", "외장·기타"]
+                                """)))
+    })
+    List<ItemCategory> getCategories();
 }

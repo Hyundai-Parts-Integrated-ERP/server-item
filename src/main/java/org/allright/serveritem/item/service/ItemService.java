@@ -7,28 +7,37 @@ import org.allright.serveritem.global.exception.BusinessException;
 import org.allright.serveritem.global.exception.CommonErrorCode;
 import org.allright.serveritem.global.exception.ErrorResponse;
 import org.allright.serveritem.item.domain.Item;
-import org.allright.serveritem.item.dto.ItemActiveChangeRequest;
-import org.allright.serveritem.item.dto.ItemCreateRequest;
-import org.allright.serveritem.item.dto.ItemResponse;
-import org.allright.serveritem.item.dto.ItemUpdateRequest;
+import org.allright.serveritem.item.domain.ItemCategory;
+import org.allright.serveritem.item.dto.*;
 import org.allright.serveritem.item.exception.ItemErrorCode;
 import org.allright.serveritem.item.repository.ItemRepository;
+import org.allright.serveritem.item.repository.ItemSpecs;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class ItemService {
+
+    private static final Set<String> SORTABLE_FIELDS =
+            Set.of("sku", "name", "category", "unit", "unitPrice", "safetyStock",
+                    "active", "createdAt", "updatedAt");
 
     private final ItemRepository itemRepository;
     private final Clock clock;
@@ -39,11 +48,29 @@ public class ItemService {
     //      2. 전체 페이지 계산 용으로 전체 개수를 가져온다.   (SELECT COUNT(*) FROM items)
 
     @Transactional(readOnly = true)
-    public PageResponse<ItemResponse> getItems(Pageable pageable) {
-        Page<ItemResponse> page = itemRepository.findAll(pageable)
+    public PageResponse<ItemResponse> getItems(
+            ItemSearchRequest searchRequest, Pageable pageable) {
+        validateSort(pageable.getSort());
+
+        // 목록에 없는 카테고리로 필터링하면 조건을 빼지 않고 빈 결과를 반환
+        String category = searchRequest.category();
+        if (category != null && !category.isBlank() && ItemCategory.fromLabel(category).isEmpty()) {
+            return PageResponse.from(Page.empty(pageable));
+        }
+
+        // 정렬 값이 같은 행의 순서를 id로 고정한다.
+        // id는 허용 필드가 아니므로 클라이언트 정렬과 겹치지 않는다.
+        Pageable stablePageable = PageRequest.of(
+                pageable.getPageNumber(),
+                pageable.getPageSize(),
+                pageable.getSort().and(Sort.by("id"))
+        );
+
+        Page<ItemResponse> items = itemRepository
+                .findAll(ItemSpecs.search(toCriteria(searchRequest)), stablePageable)
                 .map(ItemResponse::from);
 
-        return PageResponse.from(page);
+        return PageResponse.from(items);
     }
 
     @Transactional(readOnly = true)
@@ -104,7 +131,7 @@ public class ItemService {
         Item item = Item.builder()
                 .sku(req.sku())
                 .name(req.name().trim())
-                .category(req.category().trim())
+                .category(req.category())
                 .unit(req.unit().trim())
                 .unitPrice(req.unitPrice())
                 .safetyStock(req.safetyStock())
@@ -151,7 +178,7 @@ public class ItemService {
             throw new BusinessException(ItemErrorCode.DUPLICATE_BARCODE);
         }
 
-        item.update(req.name().trim(), req.category().trim(), req.unitPrice(), req.safetyStock(),
+        item.update(req.name().trim(), req.category(), req.unitPrice(), req.safetyStock(),
                 trimToNull(req.description()), barcode, OffsetDateTime.now(clock));
 
         try {
@@ -189,5 +216,30 @@ public class ItemService {
 
     private static String trimToNull(String value) {
         return value == null || value.isBlank() ? null : value.trim();
+    }
+
+    private ItemSearchCriteria toCriteria(ItemSearchRequest req) {
+        ItemCategory category = req.category() == null || req.category().isBlank()
+                ? null
+                : ItemCategory.fromLabel(req.category()).orElse(null);
+
+        return new ItemSearchCriteria(
+                req.keyword(),
+                category,
+                req.active()
+        );
+    }
+
+    private void validateSort(Sort sort) {
+        for (Sort.Order order : sort) {
+            if (!SORTABLE_FIELDS.contains(order.getProperty())) {
+                throw validationError("sort", "정렬할 수 없는 항목입니다: " + order.getProperty());
+            }
+        }
+    }
+
+    private static BusinessException validationError(String field, String reason) {
+        return new BusinessException(CommonErrorCode.VALIDATION_ERROR,
+                List.of(new ErrorResponse.FieldViolation(field, reason)));
     }
 }

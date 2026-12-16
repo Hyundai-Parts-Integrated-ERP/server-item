@@ -2,12 +2,13 @@ package org.allright.serveritem.item.dto;
 
 import lombok.Builder;
 import org.allright.serveritem.item.domain.Item;
+import org.allright.serveritem.item.domain.ItemCategory;
 
 import java.time.OffsetDateTime;
 
 @Builder
 public record ItemResponse(
-        String sku, String name, String category, String unit, int unitPrice,
+        String sku, String name, ItemCategory category, String unit, int unitPrice,
         int safetyStock, String description, String barcode, boolean active,
         OffsetDateTime createdAt, OffsetDateTime updatedAt, long version
 ) {
