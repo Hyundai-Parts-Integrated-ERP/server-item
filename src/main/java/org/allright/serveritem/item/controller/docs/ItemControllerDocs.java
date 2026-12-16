@@ -540,4 +540,23 @@ public interface ItemControllerDocs {
             @Parameter(in = ParameterIn.QUERY, required = true,
                     description = "스캔·입력 값 (바코드 또는 SKU)", example = "8801234567890")
             String code);
+
+    @Operation(summary = "부품 분류 목록 조회",
+            description = """
+                부품 등록·수정과 목록 필터에서 사용할 수 있는 분류를 조회함
+                - 고객사 분류 체계 8종이며, 정해진 순서로 반환함
+                - 반환된 값을 부품 등록·수정의 `category`, 목록 조회의 `category` 파라미터에 그대로 사용함
+                - 액세스 토큰 검증은 Gateway에서 처리함
+                """)
+    @ApiResponses({
+            @ApiResponse(
+                    responseCode = "200",
+                    description = "조회 성공",
+                    content = @Content(
+                            mediaType = JSON,
+                            examples = @ExampleObject(name = "분류 목록", value = """
+                                ["엔진/오일", "엔진/필터", "점화", "제동", "현가·조향", "동력전달", "전장", "외장·기타"]
+                                """)))
+    })
+    List<ItemCategory> getCategories();
 }

@@ -93,4 +93,10 @@ public class ItemController implements ItemControllerDocs {
             throw new BusinessException(CommonErrorCode.FORBIDDEN);
         }
     }
+
+    @Override
+    @GetMapping("/categories")
+    public List<ItemCategory> getCategories() {
+        return List.of(ItemCategory.values());
+    }
 }
