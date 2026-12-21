@@ -1,4 +1,4 @@
-package org.allright.serveritem.item.dto;
+package org.allright.serveritem.item.dto.response;
 
 import lombok.Builder;
 import org.allright.serveritem.item.domain.Item;

@@ -1,4 +1,4 @@
-package org.allright.serveritem.item.dto;
+package org.allright.serveritem.item.dto.request;
 
 import jakarta.validation.constraints.*;
 import org.allright.serveritem.item.domain.ItemCategory;

@@ -1,8 +1,6 @@
-package org.allright.serveritem.item.dto;
+package org.allright.serveritem.item.dto.request;
 
-import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
-import org.allright.serveritem.item.domain.ItemCategory;
 
 public record ItemSearchRequest(
         @Size(max = 50) String keyword,

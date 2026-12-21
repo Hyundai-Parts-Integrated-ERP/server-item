@@ -2,7 +2,7 @@ package org.allright.serveritem.item.controller;
 
 import org.allright.serveritem.item.domain.ItemCategory;
 import org.allright.serveritem.global.auth.AuthHeaders;
-import org.allright.serveritem.item.dto.ItemLookupResponse;
+import org.allright.serveritem.item.dto.response.ItemLookupResponse;
 import org.allright.serveritem.item.service.InternalItemService;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
