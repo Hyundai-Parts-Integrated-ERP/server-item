@@ -7,8 +7,8 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.allright.serveritem.global.exception.ErrorResponse;
-import org.allright.serveritem.item.dto.ItemLookupRequest;
-import org.allright.serveritem.item.dto.ItemLookupResponse;
+import org.allright.serveritem.item.dto.request.ItemLookupRequest;
+import org.allright.serveritem.item.dto.response.ItemLookupResponse;
 
 import java.util.List;
 
